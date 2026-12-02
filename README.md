@@ -1,5 +1,7 @@
 # quictun
 
+[![ci](https://github.com/no-phux/quictun/actions/workflows/ci.yml/badge.svg)](https://github.com/no-phux/quictun/actions/workflows/ci.yml)
+
 A blind QUIC tunnel relay. A service behind NAT dials **out** to the relay
 and holds one tunnel for a named route. Consumers dial **in** and name the
 route in the TLS server name. The relay opens one QUIC stream over the
@@ -26,6 +28,16 @@ The usual design is TCP over a WebSocket bridge. QUIC improves on it:
 - **One endpoint.** Tunnels and consumers share one UDP socket and one
   handshake budget. The leg is decided by the negotiated ALPN, never by
   what a peer sends.
+
+## Install
+
+Prebuilt binaries for Linux (x86_64, aarch64) and macOS (Apple silicon) are
+attached to each [release](https://github.com/no-phux/quictun/releases).
+Or build from source with a Rust toolchain:
+
+```sh
+cargo install --locked --git https://github.com/no-phux/quictun --tag v0.1.0
+```
 
 ## Quick start
 
@@ -80,7 +92,51 @@ once a third of its lifetime is left.
 service the way a browser does, so renewal never breaks
 a pin. `--cert` and `--key` still take any certificate you already have.
 
-## Shape
+## Security model
+
+The relay is built to be run by someone the two ends do not trust with
+their data.
+
+- **What the relay can see.** Source addresses, the route name, when
+  streams open and close, and the size and timing of what crosses. It parses
+  two things only: a tunnel's stream-0 token preamble, and on the TCP ingress
+  the server name in a TLS ClientHello.
+- **What keeps the content from it.** Nothing in the relay; the two ends do,
+  by running TLS inside the stream. `expose` terminates TLS at the service
+  and `connect` pins that certificate (`--service-pin`) or verifies it by
+  name (`--service-name`), so a relay that is curious or compromised can
+  drop, delay or misroute a stream but cannot read or alter it. A library
+  user who puts plaintext in the stream, or `--passthrough` to a target that
+  does not speak TLS, gives the relay that plaintext.
+- **How the ends know the relay.** The relay serves one self-signed
+  certificate, and services and consumers pin its SHA-256 fingerprint. No CA
+  and no name check is involved.
+- **Who may serve a route.** Whoever presents the route's token: 256 random
+  bits, compared in constant time, kept in an owner-only file the relay
+  refuses to read when another account could have written it. A token holder
+  can take the route over, since a newer tunnel replaces the old one. Deleting
+  the token's line revokes it.
+- **Who may reach a route.** Anyone who knows its name. Route names are not
+  secrets and the relay does not authenticate consumers; that is the
+  service's job, inside the stream.
+- **Public names put the CA in the trust path.** With the TCP ingress and a
+  CA-issued certificate, a consumer trusts any certificate a public CA issues
+  for the name. The relay answers port 443 for that name, so its operator
+  could pass the same TLS-ALPN-01 validation the service does. A pinned
+  `connect --service-pin` does not have this exposure.
+- **Availability.** Unfinished handshakes are bounded by a permit budget and
+  a per-address share, and connections by relay-wide and per-route caps
+  (see [Operating it](#operating-it)). The relay can still refuse or drop
+  anything; it is the path.
+
+Report a vulnerability as [SECURITY.md](./SECURITY.md) describes.
+
+## Library use
+
+```toml
+[dependencies]
+quictun = { git = "https://github.com/no-phux/quictun", tag = "v0.1.0", default-features = false }
+```
 
 | Piece | What it is |
 |---|---|
@@ -94,10 +150,19 @@ a pin. `--cert` and `--key` still take any certificate you already have.
 | `window` | A congestion-tracked QUIC send window for any quinn writer. |
 | `cert`, `secret_file` | Self-signed certificates and owner-only secret files (feature `provision`). |
 
-With `default-features = false` you get the wire, the client legs, pinning,
-and the send window. That is what a client build needs.
+### Features
 
-## Example
+| Feature | Default | Adds |
+|---|---|---|
+| (none) | | The wire, the client legs, pinning, and the send window: what a client build needs. |
+| `provision` | | `cert` and `secret_file`, for whoever terminates TLS. |
+| `relay` | yes | The relay. Implies `provision`. |
+| `forward` | yes | `expose` and `connect`. Implies `provision`. |
+| `acme` | with `cli` | ACME certificates for an exposed service. Implies `forward`. |
+| `cli` | yes | The `quictun` binary. Implies `relay`, `forward` and `acme`. |
+| `testing` | | `testing::DropProxy`, a UDP proxy that drops packets, for tests. |
+
+### Example
 
 ```rust,no_run
 use quictun::connect::{RelayAddr, Tunnel, dial_route};
@@ -160,9 +225,19 @@ let (_endpoint, _conn, _send, _recv) = dial_route(&relay, "laptop", b"myapp/1").
   not the route itself. Accounts and billing belong to whatever writes the
   route-token store.
 
-## Status
+## Development
 
-quictun is phux's relay. It depends on no phux crate. Its wire is stable
-within a major version.
+```sh
+just check    # format, clippy, feature matrix, tests, docs, cargo-deny
+```
 
-Licensed under Apache-2.0.
+`just` lists every maintenance task. [AGENTS.md](./AGENTS.md) covers
+conventions and how a release is cut, and [CHANGELOG.md](./CHANGELOG.md) what
+each one changed. The wire is stable within a major version.
+
+quictun began as the relay inside [phux](https://github.com/no-phux/phux),
+which still uses it. It depends on nothing of phux's.
+
+## License
+
+Apache-2.0. See [LICENSE](./LICENSE).
