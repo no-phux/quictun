@@ -1,6 +1,6 @@
 //! The ACME client's HTTP: one HTTP/1.1 request per TLS connection, read to
 //! the close. An ACME exchange is a handful of small JSON requests, so this
-//! is all it needs; the same shape as phux-server's push client.
+//! is all it needs.
 
 use std::sync::Arc;
 use std::time::Duration;
