@@ -1,0 +1,108 @@
+name: release
+
+# A release is one merged pull request. On every push to main, release-please
+# opens or updates a pull request that bumps the version in Cargo.toml and
+# Cargo.lock and writes CHANGELOG.md from the conventional commits since the
+# last tag. Merging it makes release-please tag `vX.Y.Z` and publish the GitHub
+# release; the `binaries` job then attaches the prebuilt `quictun` binaries.
+#
+# A tag pushed by hand (`git push origin vX.Y.Z`) builds the same binaries, and
+# a manual run rebuilds them for any existing tag:
+# `gh workflow run release.yml -f tag=vX.Y.Z`.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing tag to build and attach binaries for.
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release-please:
+    if: github.event_name == 'push' && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      # The workflow token opened that pull request, and GitHub starts no
+      # workflow for its own token's pushes. A dispatch is the exception, and
+      # its checks land on the pull request's head commit.
+      - name: Run ci on the release pull request
+        if: steps.release.outputs.pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ steps.release.outputs.pr }}
+        run: gh workflow run ci.yml --ref "$(jq -r .headBranchName <<<"$PR")"
+
+  binaries:
+    name: binary (${{ matrix.target }})
+    needs: release-please
+    if: >-
+      !cancelled() && (github.event_name == 'workflow_dispatch'
+      || github.ref_type == 'tag'
+      || needs.release-please.outputs.release_created == 'true')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-22.04
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-22.04-arm
+          - target: aarch64-apple-darwin
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag || needs.release-please.outputs.tag_name || github.ref_name }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+      - name: Install the pinned Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Build
+        run: cargo build --locked --release --bin quictun
+      - name: Package
+        run: |
+          set -euo pipefail
+          name="quictun-$TAG-$TARGET"
+          mkdir "$name"
+          cp target/release/quictun README.md LICENSE NOTICE CHANGELOG.md "$name/"
+          tar -czf "$name.tar.gz" "$name"
+          shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+      # release-please has already published the release for its own tags; a
+      # tag pushed by hand has none yet, and three jobs race to create it.
+      - name: Upload
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" --verify-tag --generate-notes \
+            || gh release view "$TAG" >/dev/null
+          gh release upload "$TAG" "quictun-$TAG-$TARGET.tar.gz" "quictun-$TAG-$TARGET.tar.gz.sha256" --clobber

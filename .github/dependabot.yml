@@ -1,0 +1,23 @@
+# Weekly dependency updates, one pull request per ecosystem. `chore(deps)`
+# keeps them out of the changelog and cuts no release by itself; a fix worth
+# shipping gets a `fix(deps):` commit.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      rust:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      actions:
+        patterns: ["*"]
