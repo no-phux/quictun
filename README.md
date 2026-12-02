@@ -36,7 +36,7 @@ attached to each [release](https://github.com/no-phux/quictun/releases).
 Or build from source with a Rust toolchain:
 
 ```sh
-cargo install --locked --git https://github.com/no-phux/quictun --tag v0.1.0
+cargo install --locked --git https://github.com/no-phux/quictun --tag v0.1.0 # x-release-please-version
 ```
 
 ## Quick start
@@ -135,7 +135,7 @@ Report a vulnerability as [SECURITY.md](./SECURITY.md) describes.
 
 ```toml
 [dependencies]
-quictun = { git = "https://github.com/no-phux/quictun", tag = "v0.1.0", default-features = false }
+quictun = { git = "https://github.com/no-phux/quictun", tag = "v0.1.0", default-features = false } # x-release-please-version
 ```
 
 | Piece | What it is |
