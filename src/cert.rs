@@ -64,14 +64,14 @@ pub fn ensure_self_signed(cert_path: &Path, key_path: &Path) -> Result<(), CertE
 
 /// Provision a self-signed certificate + key when both files are missing.
 ///
-/// SANs name the loopback identities, then `advertised` (IP literals or DNS
-/// names). A complete pair is left untouched and never widened.
+/// SANs are the loopback identities, then `advertised` (IP literals or DNS
+/// names). A complete pair is untouched and never widened.
 ///
 /// # Errors
 ///
-/// [`CertError::PartialTlsPair`] when exactly one file exists;
-/// [`CertError::Rcgen`] if generation fails; [`CertError::Io`] if a parent
-/// directory or either file cannot be written.
+/// [`CertError::PartialTlsPair`] if exactly one file exists;
+/// [`CertError::Rcgen`] if generation fails; [`CertError::Io`] if a directory
+/// or file cannot be written.
 pub fn ensure_self_signed_for(
     cert_path: &Path,
     key_path: &Path,

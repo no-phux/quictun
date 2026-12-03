@@ -102,8 +102,8 @@ pub enum ServiceTlsError {
 ///
 /// `reachable` reads `true` while a tunnel has been up for
 /// [`ADMITTED_AFTER`] (the relay refuses within a round trip, so a tunnel
-/// still open then was admitted) and `false` otherwise: what
-/// [`crate::acme::maintain`] waits on, since the CA validates through it.
+/// still open then was admitted) and `false` otherwise:
+/// [`crate::acme::maintain`] waits on it, since the CA validates through it.
 ///
 /// # Errors
 ///

@@ -150,8 +150,8 @@ pub fn validate_route_name(name: &str) -> Result<(), RelayError> {
     Ok(())
 }
 
-/// Mint a fresh enrollment token for `route` into the store at `path`, and
-/// return it as lowercase hex for one-time display.
+/// Mint a fresh enrollment token for `route` into `path` and return it as
+/// lowercase hex for one-time display.
 ///
 /// An existing entry for the route is replaced (rotation); other lines are
 /// kept verbatim, and a malformed store is never rewritten. The rewrite is

@@ -100,10 +100,10 @@ pub(crate) async fn accept(
 /// Route one TCP consumer by its `ClientHello` and splice it onto a fresh
 /// stream over the route's tunnel.
 ///
-/// Until the hello names a route with a live tunnel the consumer holds only a
-/// handshake permit and its source share, as a QUIC handshake does; it takes a
-/// connection slot (and its route's unit) only once admitted, so a peer that
-/// connects and stalls cannot lock out connectors and consumers.
+/// Until the hello names a live route the consumer holds only a handshake
+/// permit and its source share; it takes a connection slot (and its route's
+/// unit) only once admitted, so a peer that connects and stalls cannot lock out
+/// connectors and consumers.
 pub(crate) async fn bridge(
     mut stream: TcpStream,
     remote: SocketAddr,

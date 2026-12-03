@@ -208,12 +208,12 @@ pub fn service_config(certs: Arc<AcmeCerts>, alpns: Vec<Vec<u8>>) -> rustls::Ser
 
 /// Keep `certs` serving a valid certificate for `config.domain`, forever.
 ///
-/// Load the stored one, obtain one when there is none or less than a third of
-/// its lifetime is left, and check again in proportion (at most every 12
-/// hours). An issuance waits until `reachable` reads `true`, since the CA
-/// validates through the relay: [`crate::forward::expose`] sets it while its
-/// tunnel is up. Failures are logged and retried with backoff (5 minutes,
-/// doubling to 6 hours).
+/// Load the stored one; obtain one when there is none or less than a third of
+/// its lifetime is left; check again in proportion (at most every 12 hours).
+/// Issuance waits until `reachable` reads `true`, since the CA validates
+/// through the relay ([`crate::forward::expose`] sets it while its tunnel is
+/// up). Failures are logged and retried with backoff (5 minutes, doubling to 6
+/// hours).
 pub async fn maintain(
     config: AcmeConfig,
     certs: Arc<AcmeCerts>,

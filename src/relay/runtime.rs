@@ -67,16 +67,16 @@ const SHUTDOWN_DRAIN: Duration = Duration::from_secs(2);
 /// Per-stream receive window a tunnel grants the service, one stream per
 /// bridged consumer.
 ///
-/// Granted-but-unforwarded credit is lag. Held small, a slow consumer blocks
-/// the service's writer quickly, so an interactive service can drop or
-/// coalesce output instead of queueing seconds of it. Only tagged tunnels get
-/// it (see [`Protocol::cid_tag`]); consumers keep quinn's defaults so uploads
-/// stay fast, and untagged tunnels are logged. Being per stream, one stalled
-/// consumer never holds back another.
+/// Granted-but-unforwarded credit is lag, so a small window makes a slow
+/// consumer block the service's writer quickly: an interactive service can
+/// drop or coalesce output instead of queueing seconds of it. Only tagged
+/// tunnels get it (see [`Protocol::cid_tag`]); consumers keep quinn's defaults
+/// so uploads stay fast, and untagged tunnels are logged. Being per stream, one
+/// stalled consumer never holds back another.
 ///
-/// This caps each consumer at one window per service-to-relay round trip
-/// (about 5 Mbit/s at 100 ms); 64 KiB was measured to carry realistic floods
-/// without resyncs where 16 and 32 KiB did not.
+/// Each consumer is thus capped at one window per service-to-relay round trip
+/// (about 5 Mbit/s at 100 ms); 64 KiB carried realistic floods without resyncs
+/// where 16 and 32 KiB did not.
 const TUNNEL_STREAM_RECEIVE_WINDOW: u32 = 64 * 1024;
 
 /// Receive credit per stream on a multiplexed consumer connection.
@@ -421,11 +421,11 @@ struct AdmittedHandshake {
 }
 
 /// Take a handshake slot and a source share for `incoming`, or turn it away
-/// without spawning anything: a stateless refusal when every slot is busy or
-/// the source's validated share is spent, and a Retry (proof the address is
-/// real) once half the slots are busy or the source's unvalidated share is
-/// spent. Spoofed Initials can thus never occupy more than half the pool nor
-/// crowd out the address they spoof.
+/// without spawning: a stateless refusal when every slot is busy or the
+/// source's validated share is spent, and a Retry (proof the address is real)
+/// once half the slots are busy or its unvalidated share is spent. Spoofed
+/// Initials can thus take at most half the pool and never crowd out the
+/// address they spoof.
 fn admit_handshake(
     incoming: quinn::Incoming,
     handshakes: &Arc<Semaphore>,
@@ -755,13 +755,13 @@ impl ConsumerLeg {
         tracing::debug!(route = %route, %remote, refused_streams, "consumer bridge ended");
     }
 
-    /// Every stream the consumer opens is bridged onto its own tunnel stream
-    /// until it closes the connection. quinn's stream limit (from
-    /// [`Protocol::consumer_streams`]) bounds how many are open at once; each
-    /// holds one of the route's units while it lasts.
+    /// Every stream the consumer opens gets its own tunnel stream until it
+    /// closes the connection. quinn's stream limit (from
+    /// [`Protocol::consumer_streams`]) bounds concurrent streams; each holds
+    /// one of the route's units while it lasts.
     ///
-    /// A connection with no stream bridged for [`Shared::multiplexed_idle`] is
-    /// closed, so an idle client returns its slot (it redials when needed).
+    /// With no stream bridged for [`Shared::multiplexed_idle`] the connection
+    /// closes, returning its slot (the client redials when needed).
     async fn multiplexed(self, first: (quinn::SendStream, quinn::RecvStream)) {
         let remote = self.conn.remote_address();
         let idle_after = self.shared.multiplexed_idle;

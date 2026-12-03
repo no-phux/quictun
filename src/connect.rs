@@ -156,9 +156,9 @@ pub type Consumer = (
 /// relay's consumer ALPNs), and open the stream the relay bridges.
 ///
 /// An unknown route fails the handshake; an enrolled route with no live
-/// tunnel closes with [`crate::tunnel::ROUTE_OFFLINE_CODE`], surfacing on the
-/// stream's first read or write. quinn opens streams lazily, so the relay
-/// sees it only once the consumer writes.
+/// tunnel closes with [`crate::tunnel::ROUTE_OFFLINE_CODE`] on the stream's
+/// first read or write. quinn opens streams lazily, so the relay sees it only
+/// once the consumer writes.
 ///
 /// # Errors
 ///
