@@ -1,12 +1,12 @@
-//! TCP ingress: consumers that cannot speak QUIC (a browser, `curl`, any TLS
+//! TCP ingress: consumers that cannot speak QUIC (browsers, `curl`, any TLS
 //! client) reach a route over plain TCP.
 //!
-//! The relay reads the `ClientHello` only far enough for its server name, maps
-//! that to a route, and forwards the hello and everything after it unchanged
-//! over a fresh stream on the route's tunnel. TLS ends at the service, so the
-//! relay forwards ciphertext here as on the QUIC leg; the service must present
-//! a certificate the client trusts for that name. A hello naming no enrolled
-//! route with a live tunnel is dropped.
+//! The relay reads the `ClientHello` only for its server name, maps that to a
+//! route, and forwards the hello and everything after it unchanged over a
+//! fresh stream on the route's tunnel. TLS ends at the service, so the relay
+//! forwards ciphertext here as on the QUIC leg, and the service must present a
+//! certificate the client trusts. A hello naming no enrolled route with a live
+//! tunnel is dropped.
 
 use std::net::SocketAddr;
 use std::sync::Arc;

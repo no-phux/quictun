@@ -3,15 +3,14 @@
 //!
 //! Validation is TLS-ALPN-01 (RFC 8737): the CA connects on port 443 offering
 //! `acme-tls/1`, and the service answers with a challenge certificate. The
-//! relay's TCP ingress routes that connection by server name like any other,
-//! so the service answers through the tunnel: no inbound port at the service,
-//! no change at the relay, and the key never leaves the service. The relay must
-//! listen on TCP 443 (`--tcp-listen 0.0.0.0:443`) with the name resolving to
-//! it.
+//! relay's TCP ingress routes that connection by server name, so the service
+//! answers through the tunnel: no inbound port at the service, no relay
+//! change, and the key never leaves the service. The relay must listen on TCP
+//! 443 with the name resolving to it.
 //!
-//! [`AcmeCerts`] is the service's certificate resolver: the current
-//! certificate for ordinary clients, a challenge certificate for an
-//! `acme-tls/1` hello. [`maintain`] obtains one and renews it before expiry.
+//! [`AcmeCerts`] resolves the current certificate for ordinary clients and a
+//! challenge certificate for an `acme-tls/1` hello; [`maintain`] obtains one
+//! and renews it before expiry.
 
 mod http;
 mod jws;

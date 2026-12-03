@@ -1,5 +1,4 @@
-//! Route-bound enrollment tokens for service tunnels: which route a presented
-//! tunnel token is enrolled for.
+//! Route-bound enrollment tokens for service tunnels.
 //!
 //! On disk, one owner-only (`0o600`) line per entry, `#` comments and blanks
 //! ignored:
@@ -9,8 +8,8 @@
 //! ```
 //!
 //! Revocation is deleting a line; the relay re-reads a changed file
-//! ([`CachedRouteTokens`]). Token and route are one-to-one: re-minting a route
-//! replaces its line.
+//! ([`CachedRouteTokens`]). Token and route are one-to-one: re-minting
+//! replaces the route's line.
 
 use std::collections::BTreeSet;
 use std::fs::{self, OpenOptions};

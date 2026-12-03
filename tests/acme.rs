@@ -2,10 +2,10 @@
 //! multiplexed `connect` over the certificate it issued.
 //!
 //! The mock CA speaks the RFC 8555 subset the client uses: it verifies every
-//! JWS, uses each nonce once, refuses the first nonce with `badNonce` to
-//! exercise the retry, validates TLS-ALPN-01 as a real CA does (dialing the
-//! relay's TCP ingress with `acme-tls/1` and checking the critical
-//! acmeIdentifier extension), and signs the client's CSR.
+//! JWS, uses each nonce once, refuses the first with `badNonce` to exercise
+//! the retry, validates TLS-ALPN-01 as a real CA does (dialing the relay's TCP
+//! ingress with `acme-tls/1` and checking the critical acmeIdentifier
+//! extension), and signs the client's CSR.
 
 #![cfg(all(feature = "acme", feature = "relay"))]
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests")]

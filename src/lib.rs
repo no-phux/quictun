@@ -1,29 +1,26 @@
 //! A blind QUIC tunnel relay.
 //!
-//! A service behind NAT dials **out** and registers a tunnel for a route;
-//! consumers dial **in** naming the route in the TLS server name. Per
-//! consumer the relay opens one stream over the tunnel and splices the two
-//! without reading them. What the peers run inside (their own TLS, ideally)
-//! is opaque: the relay routes on one label and forwards bytes.
+//! A service behind NAT dials **out** and registers a route's tunnel;
+//! consumers dial **in** naming the route in the TLS server name. The relay
+//! opens one stream over the tunnel per consumer and splices them without
+//! reading them: one label routes, bytes forward. What crosses (the peers' own
+//! TLS, ideally) is opaque to it.
 //!
-//! Versus TCP over a WebSocket bridge, QUIC gives each consumer its own
-//! stream (no head-of-line blocking across the tunnel), survives the
-//! service's address changing (migration), and puts both legs on one UDP
-//! endpoint and handshake budget.
+//! Versus TCP over a WebSocket bridge: a stream per consumer means no
+//! head-of-line blocking across the tunnel, connection migration survives the
+//! service's address changing, and both legs share one UDP endpoint and
+//! handshake budget.
 //!
-//! - [`Protocol`]: a deployment's ALPNs, connection-ID tag, and policies.
-//!   Nothing here names an application.
+//! - [`Protocol`]: a deployment's ALPNs, connection-ID tag, and policies; no
+//!   application is named here.
 //! - [`tunnel`]: the wire (stream-0 token preamble, close codes, CID tag).
-//! - [`connect`]: the client legs, a service's [`connect::Tunnel`] and a
-//!   consumer's [`connect::dial_route`], pinning the relay's leaf ([`pin`]).
-//! - [`relay`] (feature `relay`): the relay, with an optional TCP ingress
-//!   for clients that cannot speak QUIC.
-//! - [`forward`] (feature `forward`): TCP forwarding with TLS end to end;
-//!   what `expose` and `connect` run.
-//! - [`window`]: the congestion-tracked send window the relay holds its
-//!   consumer writers to; for any quinn writer on a slow path.
-//! - [`cert`], [`secret_file`] (feature `provision`): self-signed
-//!   certificates and owner-only secret files.
+//! - [`connect`]: the client legs, [`connect::Tunnel`] and
+//!   [`connect::dial_route`], pinning the relay's leaf ([`pin`]).
+//! - [`relay`] (feature `relay`): the relay and its optional TCP ingress.
+//! - [`forward`] (feature `forward`): TCP forwarding, `expose` and `connect`.
+//! - [`window`]: the congestion-tracked send window for quinn writers.
+//! - [`cert`], [`secret_file`] (feature `provision`): certificates and
+//!   owner-only secret files.
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]

@@ -2,15 +2,14 @@
 //! inbound consumers (feature `relay`).
 //!
 //! A service dials out under [`Protocol::tunnel_alpn`] and proves a route
-//! token on stream 0 ([`crate::tunnel`]); consumers dial in under one of
-//! [`Protocol::consumer_alpns`] naming the route in the TLS server name. The
-//! relay splices each admitted consumer onto a fresh stream over the route's
-//! tunnel.
+//! token on stream 0 ([`crate::tunnel`]); consumers dial in under a
+//! [`Protocol::consumer_alpns`] ALPN naming the route in the TLS server name.
+//! The relay splices each admitted consumer onto a fresh stream over the
+//! route's tunnel.
 //!
-//! The relay **never reads what it forwards**: its only parse is the
-//! tunnel's stream-0 preamble. Consumer hellos with an absent or unenrolled
-//! server name are refused at the TLS layer, before any application byte
-//! flows.
+//! The relay **never reads what it forwards**: its only parse is the tunnel's
+//! stream-0 preamble. Consumer hellos with an absent or unenrolled server name
+//! are refused at the TLS layer, before any application byte flows.
 
 use std::path::{Path, PathBuf};
 

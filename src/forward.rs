@@ -6,12 +6,11 @@
 //! - [`connect`] listens on a local TCP port and carries each accepted
 //!   connection through the relay to a route.
 //!
-//! By default the service terminates TLS ([`ServiceTls::Terminate`]) and
-//! `connect` pins its certificate, so even a plaintext TCP service crosses
-//! the relay as ciphertext. A public certificate also lets browsers reach it
-//! through the relay's TCP ingress. [`ServiceTls::Passthrough`] forwards the
-//! stream raw to a target that speaks TLS itself. Every forward propagates
-//! half-close, as TCP does.
+//! The service terminates TLS by default ([`ServiceTls::Terminate`]) and
+//! `connect` pins its certificate, so even a plaintext service crosses the
+//! relay as ciphertext; a public certificate also lets browsers reach it via
+//! the TCP ingress. [`ServiceTls::Passthrough`] forwards raw to a TLS-speaking
+//! target. Every forward propagates half-close, as TCP does.
 
 use std::net::SocketAddr;
 use std::path::Path;
