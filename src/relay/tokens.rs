@@ -1,16 +1,16 @@
-//! Route-bound enrollment tokens for service tunnels: which route a
-//! presented tunnel token is enrolled for.
+//! Route-bound enrollment tokens for service tunnels: which route a presented
+//! tunnel token is enrolled for.
 //!
-//! On disk, one owner-only (`0o600`) line per entry, `#` comments and blank
-//! lines ignored:
+//! On disk, one owner-only (`0o600`) line per entry, `#` comments and blanks
+//! ignored:
 //!
 //! ```text
 //! <64-char lowercase hex token> <route-name>
 //! ```
 //!
-//! Revocation is deleting a line; the relay re-reads the file whenever it
-//! changed ([`CachedRouteTokens`]). Token and route are one-to-one:
-//! re-minting a route replaces its line.
+//! Revocation is deleting a line; the relay re-reads a changed file
+//! ([`CachedRouteTokens`]). Token and route are one-to-one: re-minting a route
+//! replaces its line.
 
 use std::collections::BTreeSet;
 use std::fs::{self, OpenOptions};
@@ -37,15 +37,15 @@ struct Entry {
 /// The set of enrolled routes and their tunnel tokens, loaded from an
 /// operator-managed file.
 ///
-/// A missing file loads as an empty store — every connector is rejected —
-/// so a not-yet-paired relay fails closed rather than erroring.
+/// A missing file loads empty (every connector rejected), so a not-yet-paired
+/// relay fails closed rather than erroring.
 #[derive(Default)]
 pub struct RouteTokenStore {
     entries: Vec<Entry>,
 }
 
-/// Redacted: reports only how many entries are loaded, never token bytes,
-/// so a `?store` in a log line cannot spill a bearer credential.
+/// Redacted: reports only the entry count, never token bytes, so a `?store`
+/// in a log line cannot spill a bearer credential.
 impl std::fmt::Debug for RouteTokenStore {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RouteTokenStore")
@@ -55,12 +55,11 @@ impl std::fmt::Debug for RouteTokenStore {
 }
 
 impl RouteTokenStore {
-    /// Load the store from `path`. A missing file is an empty store; a
-    /// malformed line or an invalid route name is an error (fail-fast at
-    /// startup rather than silently dropping an enrollment), and so is a
-    /// file another account owns or can write
-    /// ([`crate::secret_file::SecretFile::TokenStore`]). A file others
-    /// can read loads with a warning.
+    /// Load the store from `path`. A missing file is empty; a malformed line
+    /// or invalid route name is an error (fail fast rather than silently drop
+    /// an enrollment), as is a file another account owns or can write
+    /// ([`crate::secret_file::SecretFile::TokenStore`]). A file others can
+    /// read loads with a warning.
     pub fn load(path: &Path) -> Result<Self, RelayError> {
         check_store_file(path)?;
         let raw = read_store_or_empty(path)?;
@@ -100,7 +99,7 @@ impl RouteTokenStore {
 
     /// Look up which route a presented tunnel token is enrolled for, in
     /// constant time: every entry is compared with no early exit, so timing
-    /// reveals neither the matching entry nor matching prefix length. A
+    /// reveals neither the matching entry nor a matching prefix. A
     /// wrong-length token (length is not secret) returns `None` at once.
     #[must_use]
     pub fn lookup(&self, presented: &[u8]) -> Option<&str> {
@@ -124,10 +123,9 @@ impl RouteTokenStore {
     }
 }
 
-/// Validate a route name against the lowercase RFC 1123 label grammar.
-///
-/// `[a-z0-9-]`, 1 to 63 characters, no leading or trailing hyphen. Route
-/// names ride SNI, so anything else is rejected, never normalized.
+/// Validate a route name against the lowercase RFC 1123 label grammar:
+/// `[a-z0-9-]`, 1 to 63 characters, no leading or trailing hyphen. Route names
+/// ride SNI, so anything else is rejected, never normalized.
 pub fn validate_route_name(name: &str) -> Result<(), RelayError> {
     let invalid = |reason: &'static str| RelayError::InvalidRouteName {
         name: name.to_owned(),
@@ -153,12 +151,13 @@ pub fn validate_route_name(name: &str) -> Result<(), RelayError> {
     Ok(())
 }
 
-/// Mint a fresh enrollment token for `route` into the store at `path` and
+/// Mint a fresh enrollment token for `route` into the store at `path`, and
 /// return it as lowercase hex for one-time display.
 ///
 /// An existing entry for the route is replaced (rotation); other lines are
-/// kept verbatim. A malformed store is never rewritten. The rewrite is atomic
-/// (owner-only temp file + rename); concurrent mints are last-write-wins.
+/// kept verbatim, and a malformed store is never rewritten. The rewrite is
+/// atomic (owner-only temp file + rename); concurrent mints are
+/// last-write-wins.
 pub fn mint_route_token(path: &Path, route: &str) -> Result<String, RelayError> {
     validate_route_name(route)?;
     let existing = read_store_or_empty(path)?;
@@ -176,8 +175,8 @@ pub fn mint_route_token(path: &Path, route: &str) -> Result<String, RelayError> 
 }
 
 /// Refuse a store another account owns or can write (either could enroll a
-/// route or read every tunnel token), and warn about one others can read.
-/// A missing store passes: it loads empty.
+/// route or read every token), and warn about one others can read. A missing
+/// store passes: it loads empty.
 fn check_store_file(path: &Path) -> Result<(), RelayError> {
     use crate::secret_file::{SecretFile, check_metadata, effective_uid};
     let metadata = match fs::metadata(path) {
@@ -192,8 +191,8 @@ fn check_store_file(path: &Path) -> Result<(), RelayError> {
     Ok(())
 }
 
-/// What identifies one version of the store file: a rewrite by rename
-/// changes the inode, and an in-place edit the size or a timestamp.
+/// What identifies one version of the store file: a rename changes the inode,
+/// an in-place edit the size or a timestamp.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct StoreStamp {
     dev: u64,
@@ -221,14 +220,12 @@ impl StoreStamp {
     }
 }
 
-/// The route-token store as the running relay consults it on every
-/// handshake.
+/// The route-token store as the running relay consults it on every handshake.
 ///
-/// The file is re-read only when it changed since the last read (one `stat`
-/// per handshake otherwise), so minting a route and deleting a line still
-/// apply without a restart while a flood of `ClientHello`s costs no file
-/// reads. A store that cannot be read or parsed, or is insecure, reads as
-/// empty (fail closed) and is warned about once per change.
+/// The file is re-read only when it changed (one `stat` per handshake
+/// otherwise), so minting and deletion apply without a restart while a flood
+/// of `ClientHello`s costs no file reads. An unreadable, unparseable, or
+/// insecure store reads empty (fail closed), warned once per change.
 #[derive(Debug)]
 pub(crate) struct CachedRouteTokens {
     path: PathBuf,
@@ -281,9 +278,8 @@ impl CachedRouteTokens {
     }
 }
 
-/// Read the store text at `path`. A missing file reads as an empty store,
-/// so a not-yet-created store fails closed on load and is enrolled into on
-/// mint, rather than erroring.
+/// Read the store text at `path`. A missing file reads empty, so a
+/// not-yet-created store fails closed on load and is enrolled into on mint.
 fn read_store_or_empty(path: &Path) -> Result<String, RelayError> {
     match fs::read_to_string(path) {
         Ok(raw) => Ok(raw),
@@ -292,8 +288,8 @@ fn read_store_or_empty(path: &Path) -> Result<String, RelayError> {
     }
 }
 
-/// Keep every line except the one(s) enrolling this route; parse each
-/// entry line so a malformed store fails before any rewrite.
+/// Keep every line except those enrolling this route; parse each entry line so
+/// a malformed store fails before any rewrite.
 fn lines_not_enrolling<'a>(existing: &'a str, route: &str) -> Result<Vec<&'a str>, RelayError> {
     let mut kept: Vec<&str> = Vec::new();
     for (idx, line) in existing.lines().enumerate() {
@@ -336,8 +332,8 @@ fn ensure_parent_dir(path: &Path) -> Result<(), RelayError> {
 }
 
 /// Atomic replacement: write an exclusive owner-only sibling, fsync, and
-/// rename over the store, so a per-handshake reader never sees a torn file
-/// and a crash mid-mint leaves the previous store intact.
+/// rename over the store, so a per-handshake reader never sees a torn file and
+/// a crash mid-mint leaves the previous store intact.
 fn replace_store_atomically(path: &Path, contents: &str) -> Result<(), RelayError> {
     let (tmp_path, mut file) = create_exclusive_sibling(path)?;
     let written = file
@@ -352,12 +348,12 @@ fn replace_store_atomically(path: &Path, contents: &str) -> Result<(), RelayErro
     Ok(())
 }
 
-/// Create an exclusively named owner-only temp file next to `store`, for
-/// atomic replacement via `rename`.
+/// Create an exclusively named owner-only temp file next to `store` for atomic
+/// replacement via `rename`.
 ///
-/// A `create_new` collision on the random suffix is retried. `mode(0o600)`
-/// is filtered through the umask, so owner-only is re-applied before any
-/// secret byte is written.
+/// A `create_new` collision on the random suffix is retried. `mode(0o600)` is
+/// filtered through the umask, so owner-only is re-applied before any secret
+/// byte is written.
 fn create_exclusive_sibling(store: &Path) -> Result<(PathBuf, fs::File), RelayError> {
     const ATTEMPTS: usize = 16;
     let dir = match store.parent() {
@@ -391,8 +387,8 @@ fn create_exclusive_sibling(store: &Path) -> Result<(PathBuf, fs::File), RelayEr
     )))
 }
 
-/// Parse one `<hex-token> <route>` entry line (already trimmed, not a
-/// comment). `line_no` is 1-based, for the error.
+/// Parse one `<hex-token> <route>` line (trimmed, not a comment).
+/// `line_no` is 1-based, for the error.
 fn parse_line(line: &str, line_no: usize) -> Result<([u8; TOKEN_LEN], &str), RelayError> {
     let malformed = || RelayError::MalformedTokenLine { line: line_no };
     let mut fields = line.split_whitespace();
@@ -419,9 +415,9 @@ mod tests {
         hex::encode([byte; TOKEN_LEN])
     }
 
-    /// Comments and blanks are skipped; every entry resolves wherever it
-    /// sits (the no-early-exit scan still lands on the right index); unknown
-    /// and wrong-length tokens never match.
+    /// Comments and blanks are skipped; every entry resolves wherever it sits
+    /// (the no-early-exit scan still lands on the right index); unknown and
+    /// wrong-length tokens never match.
     #[test]
     fn loads_entries_and_looks_up_in_constant_time() {
         let f = write_store(&format!(
@@ -479,8 +475,8 @@ mod tests {
     }
 
     /// Mint appends, re-mint replaces (old token dead, one line per route),
-    /// comments survive, the file is byte-exact and owner-only, and the
-    /// atomic rename leaves no temp files.
+    /// comments survive, the file is byte-exact and owner-only, and the atomic
+    /// rename leaves no temp files.
     #[test]
     fn mint_appends_replaces_and_renames_atomically() {
         let dir = tempfile::tempdir().unwrap();
@@ -523,7 +519,7 @@ mod tests {
         let before = fs::read_to_string(&path).unwrap();
 
         // An unwritable directory fails the temp-file create; the store is
-        // untouched (there is no truncate-then-fail window).
+        // untouched (no truncate-then-fail window).
         fs::set_permissions(&store_dir, fs::Permissions::from_mode(0o500)).unwrap();
         let result = mint_route_token(&path, "beta");
         fs::set_permissions(&store_dir, fs::Permissions::from_mode(0o700)).unwrap();
@@ -546,8 +542,8 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).unwrap(), "broken line here\n");
     }
 
-    /// Handshakes read the file only when it changed: a flood of lookups on
-    /// an unchanged store is one read, while a re-mint, a deletion, and a
+    /// Handshakes read the file only when it changed: a flood of lookups on an
+    /// unchanged store is one read, while a re-mint, a deletion, and a
     /// malformed rewrite are each seen at the next lookup.
     #[test]
     fn the_cached_store_rereads_only_a_changed_file() {

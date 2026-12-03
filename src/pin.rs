@@ -1,9 +1,9 @@
 //! Leaf-certificate pinning: how a tunnel or a consumer trusts the relay.
 //!
 //! The relay serves one self-signed leaf; a client trusts exactly that leaf,
-//! named by its SHA-256 fingerprint ([`fingerprint`]). No CA, no name check:
-//! the relay is reached by address and its consumers name a route, not the
-//! relay, in the server name.
+//! named by its SHA-256 fingerprint ([`fingerprint`]). No CA, no name check: the
+//! relay is reached by address, and its consumers name a route, not the relay,
+//! in the server name.
 
 use std::fmt::Write as _;
 use std::sync::Arc;
@@ -27,8 +27,8 @@ pub fn fingerprint(cert: &CertificateDer<'_>) -> String {
     hex
 }
 
-/// A fingerprint in any spelling (colons, spaces, case) as bare uppercase
-/// hex, so pins compare equal however they were pasted.
+/// A fingerprint in any spelling (colons, spaces, case) as bare uppercase hex,
+/// so pins compare equal however they were pasted.
 fn normalize(fingerprint: &str) -> String {
     fingerprint
         .chars()
@@ -69,8 +69,8 @@ pub fn stream_client_config(pin: &str) -> Result<rustls::ClientConfig, rustls::E
     Ok(config)
 }
 
-/// Accepts exactly the pinned leaf; signatures are still verified, so only
-/// the holder of its key completes the handshake.
+/// Accepts exactly the pinned leaf; signatures are still verified, so only the
+/// holder of its key completes the handshake.
 #[derive(Debug)]
 struct PinnedLeaf {
     /// Bare uppercase hex.

@@ -4,10 +4,10 @@ name: release
 # opens or updates a pull request that bumps the version in Cargo.toml and
 # Cargo.lock and writes CHANGELOG.md from the conventional commits since the
 # last tag. Merging it makes release-please tag `vX.Y.Z` and publish the GitHub
-# release; the `binaries` job then attaches the prebuilt `quictun` binaries.
+# release; the `binaries` job then attaches the prebuilt binaries.
 #
-# A tag pushed by hand (`git push origin vX.Y.Z`) builds the same binaries, and
-# a manual run rebuilds them for any existing tag:
+# A hand-pushed tag (`git push origin vX.Y.Z`) builds the same binaries, and a
+# manual run rebuilds them for any tag:
 # `gh workflow run release.yml -f tag=vX.Y.Z`.
 on:
   push:
@@ -98,7 +98,7 @@ jobs:
           tar -czf "$name.tar.gz" "$name"
           shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
       # release-please has already published the release for its own tags; a
-      # tag pushed by hand has none yet, and three jobs race to create it.
+      # hand-pushed tag has none yet, and three jobs race to create it.
       - name: Upload
         run: |
           set -euo pipefail

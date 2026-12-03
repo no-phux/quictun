@@ -1,16 +1,14 @@
-//! Self-signed certificate provisioning for TLS listeners.
-//!
-//! The provisioning half of [`crate::pin`]'s pinning, for the relay and any
-//! service that terminates TLS the same way.
+//! Self-signed certificate provisioning for TLS listeners: the provisioning
+//! half of [`crate::pin`]'s pinning, for the relay and any service that
+//! terminates TLS the same way.
 //!
 //! Contract:
 //!
-//! - **A complete pair is never touched.** Its fingerprint is pinned on
-//!   devices the operator cannot reach; regenerating would silently un-pair
-//!   them.
+//! - **A complete pair is never touched.** Its fingerprint is pinned on devices
+//!   the operator cannot reach; regenerating would silently un-pair them.
 //! - **A half-present pair is refused**, not repaired, for the same reason.
-//! - **SANs are chosen once, at generation**; an existing
-//!   certificate is never widened.
+//! - **SANs are chosen once, at generation**; an existing certificate is never
+//!   widened.
 //! - **The key is owner-only (`0o600`); the certificate is public.**
 
 use std::fs::{self, OpenOptions};
@@ -22,7 +20,7 @@ use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 
 /// Errors from provisioning or reading persisted TLS material. Callers map
-/// this into their own error vocabulary.
+/// this into their own vocabulary.
 #[derive(Debug, thiserror::Error)]
 pub enum CertError {
     /// A certificate or key file could not be read or written.
@@ -37,8 +35,8 @@ pub enum CertError {
     /// The certificate file held no certificates. Carries the path.
     #[error("no certificates in {0}")]
     NoCerts(String),
-    /// The private key file is owned by another account, or other accounts
-    /// can read or replace it ([`crate::secret_file`]). Carries the refusal.
+    /// The private key file is owned by another account, or others can read or
+    /// replace it ([`crate::secret_file`]). Carries the refusal.
     #[error("{0}")]
     InsecureKey(String),
     /// Exactly one of the persisted cert/key pair exists; the operator must
@@ -71,7 +69,7 @@ pub fn ensure_self_signed(cert_path: &Path, key_path: &Path) -> Result<(), CertE
 ///
 /// # Errors
 ///
-/// [`CertError::PartialTlsPair`] when exactly one of the two files exists;
+/// [`CertError::PartialTlsPair`] when exactly one file exists;
 /// [`CertError::Rcgen`] if generation fails; [`CertError::Io`] if a parent
 /// directory or either file cannot be written.
 pub fn ensure_self_signed_for(
@@ -100,8 +98,8 @@ pub fn ensure_self_signed_for(
 
 /// Write a freshly provisioned pair, creating missing parent directories.
 ///
-/// The PEM certificate chain is public; the PEM private key is written
-/// owner-only (`0o600`). The callers write only where both files were absent.
+/// The PEM certificate chain is public; the PEM private key is owner-only
+/// (`0o600`). Callers write only where both files were absent.
 ///
 /// # Errors
 ///
@@ -129,7 +127,7 @@ pub fn write_pair(
     Ok(())
 }
 
-/// The SAN list for a fresh certificate: [`LOOPBACK_SANS`] then the trimmed
+/// The SAN list for a fresh certificate: [`LOOPBACK_SANS`], then the trimmed
 /// advertised names, de-duplicated in order. Empty entries are dropped (rcgen
 /// rejects an empty DNS name).
 #[must_use]
@@ -145,7 +143,7 @@ pub fn san_list(advertised: &[String]) -> Vec<String> {
 }
 
 /// SHA-256 fingerprint of the leaf certificate as uppercase colon-separated
-/// hex (`AB:CD:…`): the spelling [`crate::pin`] pins.
+/// hex (`AB:CD:…`), the spelling [`crate::pin`] pins.
 ///
 /// # Errors
 ///
@@ -175,14 +173,14 @@ pub fn load_certs(path: &Path) -> Result<Vec<CertificateDer<'static>>, CertError
 
 /// Read the first PEM private key (PKCS#8, SEC1, or PKCS#1).
 ///
-/// The file must pass [`crate::secret_file::SecretFile::PrivateKey`] first:
-/// a key another account owns or can read is refused, and a group-readable
-/// one is logged as a warning and used.
+/// The file must pass [`crate::secret_file::SecretFile::PrivateKey`]: a key
+/// another account owns or can read is refused, and a group-readable one is
+/// warned about and used.
 ///
 /// # Errors
 ///
-/// [`CertError::InsecureKey`] for a refused file, and [`CertError::Pem`] if
-/// the file cannot be read or holds no private key.
+/// [`CertError::InsecureKey`] for a refused file, and [`CertError::Pem`] if the
+/// file cannot be read or holds no private key.
 pub fn load_key(path: &Path) -> Result<PrivateKeyDer<'static>, CertError> {
     use crate::secret_file::{SecretFile, check_metadata, effective_uid};
     // A missing file reports as before, through the read.
@@ -200,8 +198,8 @@ mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
 
-    /// Provisioning creates missing directories, writes loadable material
-    /// with an owner-only key, and is idempotent so the pin stays stable.
+    /// Provisioning creates missing directories, writes loadable material with
+    /// an owner-only key, and is idempotent so the pin stays stable.
     #[test]
     fn provisioning_writes_a_loadable_owner_only_pair_once() {
         let dir = tempfile::tempdir().unwrap();
@@ -274,9 +272,9 @@ mod tests {
         );
     }
 
-    /// The advertised address reaches the certificate (checked by
-    /// rustls' own name verification), and a wider request over an existing
-    /// pair never mints a new one.
+    /// The advertised address reaches the certificate (checked by rustls' own
+    /// name verification), and a wider request over an existing pair never
+    /// mints a new one.
     #[test]
     fn sans_are_fixed_at_generation() {
         let dir = tempfile::tempdir().unwrap();

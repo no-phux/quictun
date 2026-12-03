@@ -1,6 +1,6 @@
-//! The ACME client's HTTP: one HTTP/1.1 request per TLS connection, read to
-//! the close. An ACME exchange is a handful of small JSON requests, so this
-//! is all it needs.
+//! The ACME client's HTTP: one HTTP/1.1 request per TLS connection, read to the
+//! close. An ACME exchange is a handful of small JSON requests, so this is all
+//! it needs.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -9,8 +9,7 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
 use super::AcmeError;
 
-/// The largest response read: directories, orders, and certificate chains
-/// are a few KiB.
+/// The largest response read: directories, orders, and chains are a few KiB.
 const MAX_RESPONSE: usize = 1024 * 1024;
 
 /// How long one exchange may take, connect to last byte.
@@ -50,8 +49,8 @@ struct Url<'a> {
 
 impl Url<'_> {
     /// The `Host` header: the port too unless it is 443 (RFC 9110 §7.2).
-    /// A CA builds its directory URLs from it, so dropping the port would
-    /// send every later request to the wrong one.
+    /// A CA builds its directory URLs from it, so dropping the port would send
+    /// every later request to the wrong one.
     fn host_header(&self) -> String {
         let host = if self.host.contains(':') {
             format!("[{}]", self.host)
@@ -90,8 +89,8 @@ fn parse_url(url: &str) -> Result<Url<'_>, AcmeError> {
 /// The `Accept` an ACME request sends for a JSON object.
 pub(crate) const JSON: &str = "application/json";
 
-/// `method url`, with `body` as `application/jose+json` when given, asking
-/// for `accept`, trusting the server's certificate to `roots`.
+/// `method url`, with `body` as `application/jose+json` when given, asking for
+/// `accept`, trusting the server's certificate to `roots`.
 pub(crate) async fn request(
     roots: &Arc<rustls::RootCertStore>,
     method: &str,
@@ -155,8 +154,8 @@ async fn exchange(
         .read_to_end(&mut raw)
         .await;
     // A server may close without TLS close_notify after a whole response,
-    // which a length or the chunk framing proves; only a body read to a
-    // clean close may stand without either.
+    // which a length or the chunk framing proves; only a body read to a clean
+    // close may stand without either.
     let clean_close = match read {
         Ok(_) => true,
         Err(_) if !raw.is_empty() => false,

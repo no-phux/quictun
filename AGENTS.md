@@ -2,7 +2,7 @@
 
 quictun is one Rust crate: a library and the `quictun` binary. It names no
 application; a deployment's identity is its `Protocol` (ALPNs and
-connection-ID tag). The README is the map, and its example is compiled as a
+connection-ID tag). The README is the map; its example is compiled as a
 doctest.
 
 ## Build and test
@@ -21,20 +21,18 @@ just update           # refresh Cargo.lock, then `just check`
 ```
 
 `just check` must pass before a change lands. A change to a feature gate or a
-`cfg` needs `just features`: the library must build with any one feature, and
+`cfg` needs `just features`: the library must build with any one feature and
 with none.
 
 ## Conventions
 
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
-  The release tooling reads them: `feat:` bumps the minor version, `fix:` the
-  patch, and `feat!:` or a `BREAKING CHANGE:` footer the minor while the
-  version is below 1.0.
+  The release tooling reads them: `feat:` bumps the minor, `fix:` the patch,
+  and `feat!:` or a `BREAKING CHANGE:` footer the minor below 1.0.
 - `unsafe` is forbidden, public items are documented, and tests use real
   loopback sockets rather than mocks of the transport.
-- The relay never reads what it forwards. A change that makes it parse a
-  consumer's bytes beyond the TLS ClientHello's server name breaks the
-  security model in the README.
+- The relay never reads what it forwards. Parsing a consumer's bytes beyond the
+  TLS ClientHello's server name breaks the README's security model.
 - The wire (`src/tunnel.rs`) is stable within a major version.
 
 ## Release
@@ -47,8 +45,8 @@ just release          # merges the open release pull request
 ```
 
 CI then tags `vX.Y.Z`, publishes the GitHub release, and attaches the
-binaries. Publishing to crates.io is separate and manual: check out the tag
-and run `just publish`.
+binaries. crates.io publishing is separate and manual: check out the tag and
+run `just publish`.
 
 Dependabot opens grouped dependency pull requests weekly; merge them when CI
 is green.

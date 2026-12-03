@@ -2,8 +2,8 @@ name: ci
 
 # Every job runs a `just` recipe, so CI and a local `just check` cannot drift.
 # workflow_dispatch exists for release.yml: a pull request opened with the
-# workflow token starts no workflows by itself, so the release job starts this
-# one on the release branch.
+# workflow token starts no workflows, so the release job starts this one on the
+# release branch.
 on:
   push:
     branches: [main]
@@ -82,6 +82,6 @@ jobs:
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: just
-      # What crates.io would receive builds on its own, so publishing stays
-      # one command.
+      # What crates.io would receive builds on its own, so publishing stays one
+      # command.
       - run: just publish-dry-run

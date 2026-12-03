@@ -1,7 +1,7 @@
 # One command per maintenance task. `just` lists them; `just check` is the bar
 # CI holds every push and pull request to.
 
-# The optional features checked one at a time, plus the bare library ("").
+# Optional features checked one at a time, plus the bare library ("").
 feature_sets := '"" provision relay forward acme testing'
 
 [doc('List the recipes.')]
@@ -23,7 +23,7 @@ fmt-check:
 lint:
     cargo clippy --locked --all-features --all-targets -- -D warnings
 
-[doc('Clippy each feature on its own, so no module leans on a feature it does not name.')]
+[doc('Clippy each feature alone, so no module leans on a feature it does not name.')]
 features:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -48,12 +48,12 @@ deny:
 build:
     cargo build --locked --release
 
-[doc('Update Cargo.lock to the newest compatible dependencies, then run the bar.')]
+[doc('Update Cargo.lock to the newest compatible dependencies, then the bar.')]
 update:
     cargo update
     just check
 
-[doc('Cut a release: merge the open release pull request. CI tags it and attaches binaries.')]
+[doc('Cut a release: merge the open release pull request; CI tags it and attaches binaries.')]
 release:
     gh pr merge --squash "$(gh pr list --label 'autorelease: pending' --json number --jq '.[0].number')"
 

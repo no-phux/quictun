@@ -39,22 +39,21 @@ USAGE:
 
 relay    Serve tunnels and consumers on UDP ADDR. With --tcp-listen, TLS
          clients without QUIC reach route R by the server name R.<--domain>.
-pair     Enroll a route (or rotate its token) and print the token and the
-         relay's pin. Run it where the relay's state lives.
-expose   Dial out to the relay and forward each consumer to the local TCP
-         ADDR. TLS ends here, under a certificate kept in --state (or --cert
-         and --key); its pin is printed for connect. With --acme-domain, a
-         public certificate for NAME comes from Let's Encrypt (or
-         --acme-directory) by TLS-ALPN-01 through the relay's TCP ingress,
-         which must listen on 443, and is renewed before it expires.
-         --passthrough forwards the stream raw to a target that speaks TLS
-         itself. --alpn lists the service's ALPNs (http/1.1 with ACME).
+pair     Enroll a route (or rotate its token); print the token and relay
+         pin. Run it where the relay's state lives.
+expose   Dial the relay and forward each consumer to the local TCP ADDR.
+         TLS ends here under a certificate kept in --state (or --cert/--key);
+         its pin is printed for connect. --acme-domain obtains a public
+         certificate from Let's Encrypt (or --acme-directory) by TLS-ALPN-01
+         through the relay's TCP ingress, which must listen on 443, and
+         renews it before expiry. --passthrough forwards the stream raw to a
+         target that speaks TLS itself. --alpn lists the service's ALPNs
+         (http/1.1 with ACME).
 connect  Listen on local TCP ADDR and carry every connection to the route
-         as a stream on one QUIC connection, pinning the service's
-         certificate (--service-pin) or verifying it for NAME against
-         Mozilla's roots plus --service-ca (--service-name). --single-stream
-         dials a connection per local connection, for a relay that bridges
-         one stream per consumer.
+         as a stream on one QUIC connection, trusting the service by pinned
+         certificate (--service-pin) or by name (--service-name, Mozilla's
+         roots plus --service-ca). --single-stream dials a connection per
+         local connection, for a relay that bridges one stream per consumer.
 
 The state directory defaults to $XDG_STATE_HOME/quictun. RUST_LOG sets the
 log level (default info).
@@ -225,8 +224,7 @@ impl Args {
             .transpose()
     }
 
-    /// A count that must be at least one: zero would refuse everything, or
-    /// be silently raised.
+    /// A count that must be at least one: zero would refuse everything.
     fn positive(&self, flag: &str) -> Result<Option<usize>, Failure> {
         match self.parsed::<usize>(flag)? {
             Some(0) => Err(Failure::Usage(format!("--{flag} must be at least 1"))),
@@ -293,9 +291,8 @@ fn run_pair(args: &Args) -> Result<(), Failure> {
     println!("token:     {token}");
     println!("relay pin: {pin}");
     println!();
-    println!("Save the token in a file only you can read (chmod 600) and pass it");
-    println!("to `quictun expose --token-file`. It is shown once; pairing again");
-    println!("rotates it.");
+    println!("Save the token in a file only you can read (chmod 600) and pass");
+    println!("it as `quictun expose --token-file`. Pairing again rotates it.");
     Ok(())
 }
 
@@ -305,7 +302,7 @@ async fn run_expose(args: &Args) -> Result<(), Failure> {
     let token = read_token(Path::new(args.required("token-file")?))?;
     let target = resolve(args.required("to")?).await?;
     // Issuance validates through the tunnel, so it runs beside it and waits
-    // for it to be admitted.
+    // for admission.
     let (reachable, admitted) = tokio::sync::watch::channel(false);
     if let Some((config, certs)) = acme {
         tokio::spawn(quictun::acme::maintain(config, certs, admitted));
@@ -345,7 +342,7 @@ async fn run_connect(args: &Args) -> Result<(), Failure> {
 }
 
 /// How `connect` trusts the service: exactly one of `--service-pin`,
-/// `--service-name` (with optional extra CAs from `--service-ca`), and
+/// `--service-name` (plus optional CAs from `--service-ca`), and
 /// `--passthrough`.
 fn service_trust(args: &Args) -> Result<ServiceTrust, Failure> {
     let pin = args.optional("service-pin");
@@ -469,7 +466,7 @@ fn acme_tls(args: &Args, domain: &str) -> Result<(ServiceTls, Option<Acme>), Fai
     }
     let certs = Arc::new(AcmeCerts::default());
     // A web service by default: a browser offering h2 and http/1.1 needs
-    // one it shares, or the handshake fails.
+    // one they share, or the handshake fails.
     let tls = service_config(Arc::clone(&certs), alpns(args, &["http/1.1"]));
     println!("service name: {domain} (ACME, from {directory})");
     Ok((ServiceTls::Terminate(Arc::new(tls)), Some((config, certs))))

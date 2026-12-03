@@ -3,7 +3,6 @@
 //! Read, forward, nothing else: the relay decodes nothing it forwards, by
 //! construction. What should cross is each consumer's end-to-end TLS session
 //! with the service: ciphertext to the relay.
-
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
@@ -44,9 +43,8 @@ impl<R: AsyncRead + Unpin> AsyncRead for Tee<R> {
 }
 
 /// Splice `a_recv -> b_send` and `b_recv -> a_send` concurrently. When a
-/// direction reaches end of stream (or fails), its writer is shut down,
-/// propagating a FIN; `half_close` decides whether the other direction
-/// keeps flowing. Unused halves drop with the caller.
+/// direction ends (or fails), its writer shuts down, propagating a FIN;
+/// `half_close` decides whether the other direction keeps flowing.
 pub(crate) async fn splice<AR, AW, BR, BW>(
     mut a_recv: AR,
     mut b_send: BW,
@@ -86,7 +84,7 @@ mod tests {
     use tokio::io::{AsyncReadExt, duplex, split};
 
     /// Whichever side half-closes first, its last bytes and FIN reach the
-    /// other side and the whole bridge ends.
+    /// other side and the bridge ends.
     #[tokio::test]
     async fn half_close_from_either_side_propagates_and_ends_the_bridge() {
         for consumer_closes in [true, false] {

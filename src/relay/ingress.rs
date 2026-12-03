@@ -1,13 +1,12 @@
 //! TCP ingress: consumers that cannot speak QUIC (a browser, `curl`, any TLS
 //! client) reach a route over plain TCP.
 //!
-//! The relay reads the client's TLS `ClientHello` only far enough to learn its
-//! server name, maps that name to a route, and forwards the hello and
-//! everything after it, unchanged, over a fresh stream on the route's
-//! tunnel. TLS ends at the service, so the relay forwards ciphertext here as
-//! on the QUIC leg; the service must present a certificate the client
-//! trusts for that name. A hello that names no enrolled route with a live
-//! tunnel is dropped.
+//! The relay reads the `ClientHello` only far enough for its server name, maps
+//! that to a route, and forwards the hello and everything after it unchanged
+//! over a fresh stream on the route's tunnel. TLS ends at the service, so the
+//! relay forwards ciphertext here as on the QUIC leg; the service must present
+//! a certificate the client trusts for that name. A hello naming no enrolled
+//! route with a live tunnel is dropped.
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -40,9 +39,9 @@ const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(10);
 pub struct TcpIngress {
     /// Address the TCP listener binds.
     pub listen: SocketAddr,
-    /// With a domain, a client reaches route `R` by the server name
-    /// `R.<domain>` (a wildcard DNS name pointed at the relay); without one,
-    /// the server name is the route itself.
+    /// With a domain, route `R` is reached by the server name `R.<domain>` (a
+    /// wildcard DNS name pointed at the relay); without one, the server name
+    /// is the route itself.
     pub domain: Option<String>,
 }
 
@@ -78,10 +77,10 @@ pub(crate) fn bind(ingress: TcpIngress) -> Result<BoundIngress, RelayError> {
     })
 }
 
-/// The next TCP consumer and the ingress's domain, or never without an
-/// ingress. A failed accept (a reset before accept, or the process out of
-/// descriptors) yields `None` after a short pause, so a listener that stays
-/// readable cannot spin the relay's loop; the relay keeps serving.
+/// The next TCP consumer and the ingress's domain, or never without one. A
+/// failed accept (a reset before accept, out of descriptors) yields `None`
+/// after a short pause, so a listener that stays readable cannot spin the
+/// relay's loop.
 pub(crate) async fn accept(
     ingress: Option<&BoundIngress>,
 ) -> Option<(TcpStream, SocketAddr, Option<Arc<str>>)> {
@@ -101,10 +100,10 @@ pub(crate) async fn accept(
 /// Route one TCP consumer by its `ClientHello` and splice it onto a fresh
 /// stream over the route's tunnel.
 ///
-/// Until the hello names a route with a live tunnel, the consumer holds only
-/// a handshake permit and its source's share, as a QUIC handshake does; it
-/// takes a connection slot (and its route's unit) only once admitted, so a
-/// peer that connects and stalls cannot lock out connectors and consumers.
+/// Until the hello names a route with a live tunnel the consumer holds only a
+/// handshake permit and its source share, as a QUIC handshake does; it takes a
+/// connection slot (and its route's unit) only once admitted, so a peer that
+/// connects and stalls cannot lock out connectors and consumers.
 pub(crate) async fn bridge(
     mut stream: TcpStream,
     remote: SocketAddr,
@@ -145,15 +144,15 @@ pub(crate) async fn bridge(
     )
     .await;
     // Closing a socket with unread input sends a reset, which can make the
-    // client's kernel discard reply bytes it has not delivered yet; read
-    // what is left (bounded) so the close is a FIN.
+    // client's kernel discard reply bytes it has not delivered; read what is
+    // left (bounded) so the close is a FIN.
     let mut sink = tokio::io::sink();
     let discard = tokio::io::copy(&mut tcp_recv, &mut sink);
     let _ = tokio::time::timeout(CLOSE_DRAIN, discard).await;
     tracing::debug!(route, %remote, "tcp consumer bridge ended");
 }
 
-/// Admission: under a handshake permit and the source's share, read the
+/// Admission: under a handshake permit and the source share, read the
 /// `ClientHello` and resolve it to an enrolled route with a live tunnel.
 /// Returns the bytes read, the route, and its tunnel.
 async fn admit(
@@ -192,7 +191,7 @@ async fn admit(
     Some((hello, route.to_owned(), tunnel))
 }
 
-/// TCP keepalive on a bridged socket, so a peer that vanished (a dropped NAT
+/// TCP keepalive on a bridged socket, so a vanished peer (a dropped NAT
 /// mapping, a sleeping laptop) is noticed and its slot freed, as QUIC's idle
 /// timeout does on the other leg.
 fn keep_alive(stream: &TcpStream) {
@@ -215,9 +214,9 @@ pub(crate) fn route_for<'a>(server_name: &'a str, domain: Option<&str>) -> Optio
     (!route.is_empty() && !route.contains('.')).then_some(route)
 }
 
-/// Read until a whole `ClientHello` has arrived and return every byte read
-/// (to forward unchanged) with its server name, lowercased. `None` for a
-/// stream that ends first, is not TLS, sends no server name, or exceeds
+/// Read until a whole `ClientHello` has arrived and return every byte read (to
+/// forward unchanged) with its lowercased server name. `None` for a stream
+/// that ends first, is not TLS, sends no server name, or exceeds
 /// [`MAX_CLIENT_HELLO`].
 async fn read_client_hello<R>(stream: &mut R) -> Option<(Vec<u8>, String)>
 where

@@ -1,18 +1,17 @@
 //! Public certificates for an exposed service from an ACME CA such as Let's
 //! Encrypt (RFC 8555; feature `acme`).
 //!
-//! Validation is TLS-ALPN-01 (RFC 8737): the CA connects to the name on port
-//! 443 offering the `acme-tls/1` ALPN, and the service answers with a
-//! challenge certificate. A relay's TCP ingress routes that connection by
-//! its server name like any other, so the service answers through the
-//! tunnel: no inbound port at the service, no change to the relay, and the
-//! certificate's key never leaves the service. The relay must listen on TCP
-//! 443 (`--tcp-listen 0.0.0.0:443`), with the name resolving to it.
+//! Validation is TLS-ALPN-01 (RFC 8737): the CA connects on port 443 offering
+//! `acme-tls/1`, and the service answers with a challenge certificate. The
+//! relay's TCP ingress routes that connection by server name like any other,
+//! so the service answers through the tunnel: no inbound port at the service,
+//! no change at the relay, and the key never leaves the service. The relay must
+//! listen on TCP 443 (`--tcp-listen 0.0.0.0:443`) with the name resolving to
+//! it.
 //!
-//! [`AcmeCerts`] is the service's rustls certificate resolver: the current
+//! [`AcmeCerts`] is the service's certificate resolver: the current
 //! certificate for ordinary clients, a challenge certificate for an
-//! `acme-tls/1` hello. [`maintain`] obtains the certificate and renews it
-//! before it expires.
+//! `acme-tls/1` hello. [`maintain`] obtains one and renews it before expiry.
 
 mod http;
 mod jws;
@@ -37,8 +36,8 @@ pub const ACME_TLS_ALPN: &[u8] = b"acme-tls/1";
 /// Let's Encrypt's production directory.
 pub const LETS_ENCRYPT: &str = "https://acme-v02.api.letsencrypt.org/directory";
 
-/// Renew once less than this share of the certificate's lifetime is left:
-/// a 90-day certificate at 30 days, a 6-day one at 2 days.
+/// Renew once less than this share of the certificate's lifetime is left: a
+/// 90-day certificate at 30 days, a 6-day one at 2 days.
 const RENEW_AT_ONE_IN: u64 = 3;
 
 /// The longest [`maintain`] waits between checks.
@@ -49,7 +48,7 @@ const MIN_CHECK: Duration = Duration::from_secs(60);
 
 /// First retry after a failed issuance; doubles up to [`RETRY_CAP`]. Five
 /// minutes keeps a run of failed validations under Let's Encrypt's limit of
-/// five per hour for one account and name.
+/// five per hour per account and name.
 const RETRY_BASE: Duration = Duration::from_mins(5);
 
 /// The longest a poll honors a CA's `Retry-After`.
@@ -86,8 +85,8 @@ pub struct AcmeConfig {
     pub contact: Option<String>,
     /// Where the account key and the certificate live.
     pub state_dir: PathBuf,
-    /// The roots trusted for the CA's own HTTPS (Mozilla's, plus a test
-    /// CA's when pointing at one).
+    /// The roots trusted for the CA's own HTTPS (Mozilla's, plus a test CA's
+    /// when pointing at one).
     pub roots: Arc<rustls::RootCertStore>,
     /// How often to poll an authorization or order while the CA works.
     pub poll_interval: Duration,
@@ -130,9 +129,9 @@ impl AcmeConfig {
     }
 }
 
-/// The service's certificate resolver: the current certificate for
-/// ordinary clients, the pending challenge certificate for an `acme-tls/1`
-/// hello naming its domain.
+/// The service's certificate resolver: the current certificate for ordinary
+/// clients, the pending challenge certificate for an `acme-tls/1` hello naming
+/// its domain.
 #[derive(Default)]
 pub struct AcmeCerts {
     current: RwLock<Option<Arc<rustls::sign::CertifiedKey>>>,
@@ -192,8 +191,8 @@ impl rustls::server::ResolvesServerCert for AcmeCerts {
 /// A TLS server config that serves `certs`, offering `alpns` (the service's
 /// own, such as `http/1.1`) and `acme-tls/1` for validation.
 ///
-/// A client offering ALPNs none of which the service lists is refused, so a
-/// web service should list `http/1.1`.
+/// A client offering no ALPN the service lists is refused, so a web service
+/// should list `http/1.1`.
 #[must_use]
 pub fn service_config(certs: Arc<AcmeCerts>, alpns: Vec<Vec<u8>>) -> rustls::ServerConfig {
     let mut config = rustls::ServerConfig::builder_with_provider(Arc::new(
@@ -210,12 +209,12 @@ pub fn service_config(certs: Arc<AcmeCerts>, alpns: Vec<Vec<u8>>) -> rustls::Ser
 
 /// Keep `certs` serving a valid certificate for `config.domain`, forever.
 ///
-/// Load the stored one, obtain one when there is none or less than a third
-/// of its lifetime is left, and check again in proportion (at most every 12
+/// Load the stored one, obtain one when there is none or less than a third of
+/// its lifetime is left, and check again in proportion (at most every 12
 /// hours). An issuance waits until `reachable` reads `true`, since the CA
-/// validates through the relay: [`crate::forward::expose`] sets it while
-/// its tunnel is up. Failures are logged and retried with backoff (5
-/// minutes, doubling to 6 hours).
+/// validates through the relay: [`crate::forward::expose`] sets it while its
+/// tunnel is up. Failures are logged and retried with backoff (5 minutes,
+/// doubling to 6 hours).
 pub async fn maintain(
     config: AcmeConfig,
     certs: Arc<AcmeCerts>,
@@ -316,8 +315,8 @@ fn certified_key(
     Ok(certified)
 }
 
-/// Write `bytes` to `path`, owner-only, through a temporary file and a
-/// rename so a crash never leaves half a secret.
+/// Write `bytes` to `path`, owner-only, through a temp file and a rename, so a
+/// crash never leaves half a secret.
 fn write_private(path: &Path, bytes: &[u8]) -> Result<(), AcmeError> {
     let store = |err: std::io::Error| AcmeError::Store(format!("{}: {err}", path.display()));
     if let Some(parent) = path.parent() {
@@ -455,8 +454,8 @@ impl<'a> Session<'a> {
             .ok_or_else(|| AcmeError::Protocol("newNonce sent no Replay-Nonce".to_owned()))
     }
 
-    /// A signed POST (a POST-as-GET without a payload). A `badNonce`
-    /// refusal is retried once with a fresh nonce, as RFC 8555 §6.5 asks.
+    /// A signed POST (a POST-as-GET with no payload). A `badNonce` refusal is
+    /// retried once with a fresh nonce, as RFC 8555 §6.5 asks.
     async fn post(
         &mut self,
         url: &str,
@@ -574,9 +573,9 @@ impl<'a> Session<'a> {
         let key = rcgen::KeyPair::generate().map_err(crypto)?;
         let mut params =
             rcgen::CertificateParams::new(vec![self.config.domain.clone()]).map_err(crypto)?;
-        // No subject: rcgen's default common name ("rcgen self signed
-        // cert") is not a name in the order, and a CA that reads the CN as
-        // one (Boulder does) refuses the CSR. The SAN carries the domain.
+        // No subject: rcgen's default CN ("rcgen self signed cert") is not a
+        // name in the order, and a CA that reads the CN as one (Boulder does)
+        // refuses the CSR. The SAN carries the domain.
         params.distinguished_name = rcgen::DistinguishedName::new();
         let csr = params.serialize_request(&key).map_err(crypto)?;
         self.post(finalize_url, Some(&json!({ "csr": b64(csr.der()) })))
@@ -620,9 +619,9 @@ impl<'a> Session<'a> {
     }
 }
 
-/// The TLS-ALPN-01 certificate for `domain` (RFC 8737 §3): self-signed,
-/// naming the domain, with the critical acmeIdentifier extension holding the
-/// SHA-256 of the key authorization.
+/// The TLS-ALPN-01 certificate for `domain` (RFC 8737 §3): self-signed, naming
+/// the domain, with the critical acmeIdentifier extension holding the SHA-256
+/// of the key authorization.
 fn challenge_certificate(
     domain: &str,
     key_authorization: &str,
@@ -635,7 +634,7 @@ fn challenge_certificate(
     let key = rcgen::KeyPair::generate().map_err(crypto)?;
     let cert = params.self_signed(&key).map_err(crypto)?;
     let key_der = rustls::pki_types::PrivateKeyDer::Pkcs8(key.serialize_der().into());
-    // Built here from this very key, so no `keys_match` check: it parses the
+    // Built here from this very key, so no `keys_match` check: that parses the
     // certificate with webpki, which refuses the critical acmeIdentifier
     // extension RFC 8737 requires.
     let signing = rustls::crypto::ring::default_provider()

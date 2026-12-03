@@ -1,11 +1,11 @@
 //! ACME through the relay, end to end, against an in-process CA, then
 //! multiplexed `connect` over the certificate it issued.
 //!
-//! The mock CA speaks the RFC 8555 subset the client uses. It verifies every
+//! The mock CA speaks the RFC 8555 subset the client uses: it verifies every
 //! JWS, uses each nonce once, refuses the first nonce with `badNonce` to
-//! exercise the retry, validates TLS-ALPN-01 the way a real CA does (dialing
-//! the relay's TCP ingress with the `acme-tls/1` ALPN and checking the
-//! critical acmeIdentifier extension), and signs the client's CSR.
+//! exercise the retry, validates TLS-ALPN-01 as a real CA does (dialing the
+//! relay's TCP ingress with `acme-tls/1` and checking the critical
+//! acmeIdentifier extension), and signs the client's CSR.
 
 #![cfg(all(feature = "acme", feature = "relay"))]
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests")]
@@ -96,8 +96,8 @@ struct MockCa {
 struct Request {
     method: String,
     path: String,
-    /// The `Host` header, from which (like Pebble and Boulder) the CA
-    /// builds the URLs it hands out.
+    /// The `Host` header, from which (like Pebble and Boulder) the CA builds
+    /// the URLs it hands out.
     host: String,
     body: Vec<u8>,
 }
@@ -163,9 +163,9 @@ impl MockCa {
         nonce
     }
 
-    /// Verify a JWS POST to `url`: its signature, its single-use nonce, its
-    /// url, and its key (the JWK on newAccount, the account's kid after).
-    /// Returns the payload (`Null` for a POST-as-GET), or the problem.
+    /// Verify a JWS POST to `url`: signature, single-use nonce, url, and key
+    /// (the JWK on newAccount, the account's kid after). Returns the payload
+    /// (`Null` for a POST-as-GET), or the problem.
     fn verify(&self, url: &str, body: &[u8]) -> Result<Value, Answer> {
         let jws: Value = serde_json::from_slice(body).map_err(|_| problem("malformed"))?;
         let field = |name: &str| jws[name].as_str().unwrap_or_default().to_owned();
@@ -244,8 +244,8 @@ impl MockCa {
         order
     }
 
-    /// Sign the order's CSR, refusing one whose common name is not the
-    /// order's identifier, as Boulder does (a CN is one of a CSR's names).
+    /// Sign the order's CSR, refusing one whose common name is not the order's
+    /// identifier, as Boulder does (a CN is one of a CSR's names).
     fn finalize(&self, payload: &Value) -> Answer {
         let der = URL_SAFE_NO_PAD
             .decode(payload["csr"].as_str().unwrap())
@@ -268,8 +268,8 @@ impl MockCa {
     }
 
     async fn handle(&self, request: Request) -> Answer {
-        // URLs are built from the Host header, as real CAs do, so a client
-        // that drops the port gets URLs that lead nowhere.
+        // URLs are built from the Host header, as real CAs do, so a client that
+        // drops the port gets URLs that lead nowhere.
         let base = format!("https://{}", request.host);
         assert_eq!(
             base,
@@ -355,9 +355,9 @@ impl MockCa {
     }
 
     /// TLS-ALPN-01, as a CA does it: dial the name (here, the relay's TCP
-    /// ingress) offering only `acme-tls/1`, and check the presented
-    /// certificate names the domain and carries the critical acmeIdentifier
-    /// extension holding SHA-256 of the key authorization.
+    /// ingress) offering only `acme-tls/1`, and check the presented certificate
+    /// names the domain and carries the critical acmeIdentifier extension
+    /// holding the SHA-256 of the key authorization.
     async fn validate(&self) -> bool {
         let token = self.state.lock().unwrap().token.clone();
         let key_authorization = format!("{token}.{}", self.thumbprint());
@@ -404,8 +404,8 @@ impl MockCa {
     }
 }
 
-/// Accepts any certificate and keeps the leaf, as a TLS-ALPN-01 validator
-/// does (the challenge certificate is self-signed by design).
+/// Accepts any certificate and keeps the leaf, as a TLS-ALPN-01 validator does
+/// (the challenge certificate is self-signed by design).
 #[derive(Debug)]
 struct Capture(Arc<Mutex<Option<Vec<u8>>>>);
 
@@ -523,8 +523,8 @@ async fn request(through: SocketAddr, body: &[u8]) -> Vec<u8> {
 #[tokio::test]
 async fn acme_issues_through_the_relay_and_connect_multiplexes_over_it() {
     timeout(DEADLINE, async {
-        // The relay, with TCP ingress for the CA's validation and observing
-        // every QUIC consumer handshake.
+        // The relay, with a TCP ingress for the CA's validation, observing every
+        // QUIC consumer handshake.
         let relay_dir = tempfile::tempdir().unwrap();
         let mut config = RelayConfig::in_dir(
             "127.0.0.1:0".parse().unwrap(),

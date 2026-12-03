@@ -1,6 +1,6 @@
-//! The relay end to end with this crate's own client legs and a protocol
-//! that names no application: a service's tunnel, consumers through it, and
-//! each refusal a client can meet.
+//! The relay end to end with this crate's own client legs and a protocol that
+//! names no application: a service's tunnel, consumers through it, and each
+//! refusal a client can meet.
 
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests")]
 
@@ -112,7 +112,7 @@ async fn round_trip(relay: &RelayAddr, route: &str, alpn: &[u8], message: &[u8])
         dial_route(relay, route, alpn).await.expect("consumer dial");
     send.write_all(message).await.expect("write");
     // No half-close first: the relay ends a bridge when either direction
-    // finishes, so the reply is read before anything is closed.
+    // finishes, so the reply is read before anything closes.
     let mut echoed = vec![0u8; message.len()];
     recv.read_exact(&mut echoed).await.expect("read");
     echoed
@@ -279,9 +279,9 @@ async fn with_propagated_half_close_a_consumer_reads_the_reply_after_its_fin() {
     .expect("deadline");
 }
 
-/// A multiplexed consumer carries many streams on one connection, each
-/// bridged on its own; once it has none for the idle period the relay closes
-/// it, so an idle client gives its connection slot back.
+/// A multiplexed consumer carries many streams on one connection, each bridged
+/// on its own; with none for the idle period the relay closes it, so an idle
+/// client returns its slot.
 #[tokio::test]
 async fn a_multiplexed_consumer_is_bridged_per_stream_and_reaped_when_idle() {
     timeout(DEADLINE, async {
@@ -350,8 +350,8 @@ async fn stalled_tcp_clients_take_no_connection_slot() {
     .expect("deadline");
 }
 
-// The post-claim event is the fixture's receipt: Tunnel::open only sends
-// the preamble. Wait for publication, rather than retrying the TLS assertion.
+// The post-claim event is the fixture's receipt: `Tunnel::open` only sends the
+// preamble. Wait for publication rather than retrying the TLS assertion.
 struct RouteUp(Arc<tokio::sync::Notify>);
 
 impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for RouteUp {
@@ -387,9 +387,9 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for RouteUp {
 // The scoped subscriber must observe the relay tasks on this same thread.
 #[tokio::test(flavor = "current_thread")]
 async fn tls_clients_without_quic_reach_a_route_through_the_tcp_ingress() {
-    // Keep tracing's single-dispatcher fast path from caching another test
-    // thread's NoSubscriber interest for the shared relay callsite. This
-    // dispatcher is registered but never installed as a default subscriber.
+    // Keep tracing's single-dispatcher fast path from caching another thread's
+    // NoSubscriber interest for the shared relay callsite. This dispatcher is
+    // registered but never installed as a default subscriber.
     let _interest_cache_guard =
         tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
     let route_up = Arc::new(tokio::sync::Notify::new());

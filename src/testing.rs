@@ -1,11 +1,11 @@
 //! Test-only fixtures (the `testing` feature).
 //!
-//! [`DropProxy`] sits between a QUIC client and server on loopback and can
-//! stop delivering the server's datagrams, so no ack returns and the server's
-//! congestion window freezes, which is how a send-window test stalls a path.
+//! [`DropProxy`] sits between a QUIC client and server on loopback and can stop
+//! delivering the server's datagrams, so no ack returns and the server's
+//! congestion window freezes: how a send-window test stalls a path.
 //! [`counting_target`] is the TCP service the forwarding tests reach. With
-//! `provision`, `server_tls` and `quic_server` stand up a loopback TLS or
-//! QUIC server over a fresh self-signed certificate.
+//! `provision`, `server_tls` and `quic_server` stand up a loopback TLS or QUIC
+//! server over a fresh self-signed certificate.
 
 use std::io;
 use std::net::SocketAddr;
@@ -131,8 +131,8 @@ pub fn quic_server(dir: &std::path::Path, alpn: &[u8]) -> quinn::Endpoint {
     quinn::Endpoint::server(config, "127.0.0.1:0".parse().expect("addr")).expect("bind server")
 }
 
-/// A loopback TCP service that reads each connection to its end, then
-/// answers `got N bytes`.
+/// A loopback TCP service that reads each connection to its end, then answers
+/// `got N bytes`.
 ///
 /// # Panics
 ///

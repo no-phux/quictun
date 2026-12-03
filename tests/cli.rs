@@ -1,6 +1,6 @@
-//! The `quictun` binary end to end, as an operator runs it: `pair`, then
-//! `relay`, `expose` in front of a local TCP service, and `connect`; a plain
-//! TCP client goes through all of it, half-closing before it reads.
+//! The `quictun` binary end to end, as an operator runs it: `pair`, `relay`,
+//! `expose` in front of a local TCP service, and `connect`; a plain TCP client
+//! goes through all of it, half-closing before it reads.
 
 #![cfg(feature = "cli")]
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests")]
@@ -18,7 +18,7 @@ const DEADLINE: Duration = Duration::from_secs(20);
 
 /// The `quictun` binary under test, from the runner's environment
 /// (`CARGO_BIN_EXE_*` under `cargo test`, `NEXTEST_BIN_EXE_*` under nextest)
-/// rather than `env!`, which would key this test to one checkout.
+/// rather than `env!`, which would key the test to one checkout.
 fn quictun_bin() -> std::ffi::OsString {
     ["CARGO_BIN_EXE_quictun", "NEXTEST_BIN_EXE_quictun"]
         .into_iter()
@@ -26,9 +26,9 @@ fn quictun_bin() -> std::ffi::OsString {
         .expect("run under `cargo test` or `cargo nextest`, which export the quictun binary path")
 }
 
-/// The binary with `args`, then `--state` when given. Without one, the
-/// default state directory points nowhere writable, so a test can never
-/// touch the real one.
+/// The binary with `args`, then `--state` when given. Without one, the default
+/// state directory points nowhere writable, so a test can never touch the real
+/// one.
 fn quictun(state: Option<&Path>, args: &[&str]) -> Command {
     let mut command = Command::new(quictun_bin());
     command

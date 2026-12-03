@@ -1,10 +1,9 @@
 //! TLS termination for the relay's single QUIC endpoint.
 //!
 //! One endpoint advertises the tunnel ALPN and every consumer ALPN of its
-//! [`Protocol`]; the leg is read from the negotiated ALPN, never the byte
-//! stream. Consumer hellos whose SNI is absent or not an enrolled route are
-//! refused **at the TLS layer** by [`SniGate`]. Certificate provisioning is
-//! [`crate::cert`]'s.
+//! [`Protocol`]; the leg comes from the negotiated ALPN, never the byte stream.
+//! Consumer hellos with an absent or unenrolled SNI are refused **at the TLS
+//! layer** by [`SniGate`]. Certificate provisioning is [`crate::cert`]'s.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -17,7 +16,7 @@ use crate::relay::tokens::CachedRouteTokens;
 
 /// Provision the relay's self-signed certificate + key if missing.
 ///
-/// A complete pair is left untouched so pins stay stable. Only loopback SANs:
+/// A complete pair is untouched, so pins stay stable. Loopback SANs only:
 /// consumers address the relay by route name in SNI and pin the fingerprint.
 pub fn ensure_self_signed(cert_path: &Path, key_path: &Path) -> Result<(), RelayError> {
     Ok(cert::ensure_self_signed(cert_path, key_path)?)
@@ -61,9 +60,9 @@ pub(crate) fn server_config(
 /// TLS-layer SNI refusal: returning `None` aborts the handshake before any
 /// application byte flows.
 ///
-/// The enrolled-route set follows the store file per handshake (re-read
-/// only when it changed) so a newly minted route is live without a restart; an
-/// unreadable store fails closed.
+/// The enrolled-route set follows the store file per handshake (re-read only
+/// when changed), so a new route is live without a restart; an unreadable
+/// store fails closed.
 struct SniGate {
     /// The relay's one certified key, served to every admitted hello.
     key: Arc<rustls::sign::CertifiedKey>,
@@ -115,8 +114,8 @@ fn gate_allows(offers_relay_alpn: bool, sni: Option<&str>, routes: &BTreeSet<Str
     offers_relay_alpn || sni.is_some_and(|name| routes.contains(name))
 }
 
-/// The enrolled-route set as the token store stands; empty (fail closed)
-/// when the store is unreadable, malformed, or insecure.
+/// The enrolled-route set as the token store stands; empty (fail closed) when
+/// the store is unreadable, malformed, or insecure.
 fn enrolled_routes(tokens: &CachedRouteTokens) -> BTreeSet<String> {
     tokens.current().routes()
 }

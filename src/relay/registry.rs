@@ -1,15 +1,15 @@
 //! Live connector-tunnel registry, keyed by route name.
 //!
-//! Claim policy is **last-writer-wins**: a redialing connector is
-//! never locked out by a half-dead incumbent, so a new claim closes the old
-//! tunnel with [`crate::tunnel::RECLAIMED_CODE`]; the warn log is the operator's
-//! theft-detection surface. Each claim gets a monotonic epoch so a replaced
+//! Claim policy is **last-writer-wins**: a redialing connector is never locked
+//! out by a half-dead incumbent, so a new claim closes the old tunnel with
+//! [`crate::tunnel::RECLAIMED_CODE`]; the warn log is the operator's
+//! theft-detection surface. Each claim gets a monotonic epoch, so a replaced
 //! tunnel's cleanup can never evict its successor.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-/// What the registry needs from a tunnel connection; a trait so the epoch
+/// What the registry needs from a tunnel connection; a trait, so the epoch
 /// semantics are unit-testable without QUIC.
 pub(crate) trait TunnelHandle: Clone {
     /// Close the tunnel because a newer claim on the same route
@@ -26,7 +26,7 @@ impl TunnelHandle for quinn::Connection {
     }
 }
 
-/// One registered tunnel: the connection and the epoch of its claim.
+/// One registered tunnel: the connection and its claim epoch.
 #[derive(Debug)]
 struct Entry<C> {
     conn: C,
@@ -58,9 +58,9 @@ impl<C: TunnelHandle> TunnelRegistry<C> {
         }
     }
 
-    /// Register `conn` as the live tunnel for `route`, returning the
-    /// claim's epoch. Last-writer-wins: an existing entry is replaced and
-    /// its connection closed with [`crate::tunnel::RECLAIMED_CODE`].
+    /// Register `conn` as the live tunnel for `route`, returning the claim's
+    /// epoch. Last-writer-wins: an existing entry is replaced and its
+    /// connection closed with [`crate::tunnel::RECLAIMED_CODE`].
     pub(crate) fn claim(&self, route: &str, conn: C) -> u64 {
         let mut inner = self.lock();
         let epoch = inner.next_epoch;
@@ -85,9 +85,9 @@ impl<C: TunnelHandle> TunnelRegistry<C> {
         self.lock().tunnels.get(route).map(|e| e.conn.clone())
     }
 
-    /// Remove `route`'s entry, but only if it still belongs to the claim
-    /// identified by `epoch` — a replaced tunnel's cleanup must not evict
-    /// its successor. Returns whether an entry was removed.
+    /// Remove `route`'s entry only if it still belongs to the claim with
+    /// `epoch` — a replaced tunnel's cleanup must not evict its successor.
+    /// Returns whether an entry was removed.
     pub(crate) fn remove_if_current(&self, route: &str, epoch: u64) -> bool {
         let mut inner = self.lock();
         if inner.tunnels.get(route).is_some_and(|e| e.epoch == epoch) {
@@ -98,8 +98,8 @@ impl<C: TunnelHandle> TunnelRegistry<C> {
         }
     }
 
-    /// Lock the registry, recovering from a poisoned mutex (no invariant
-    /// here can be broken mid-update in a way a panic would corrupt).
+    /// Lock the registry, recovering from poisoning (no invariant here can be
+    /// corrupted mid-update by a panic).
     fn lock(&self) -> MutexGuard<'_, Inner<C>> {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }

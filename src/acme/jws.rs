@@ -1,6 +1,5 @@
 //! The ACME account key and the JWS every request is signed with (RFC 8555
 //! §6.2): ES256 over the flattened JSON serialization.
-
 use std::path::Path;
 
 use base64::Engine as _;
@@ -31,7 +30,7 @@ impl std::fmt::Debug for AccountKey {
 
 impl AccountKey {
     /// The key stored (PKCS#8 DER, owner-only) at `path`, generating and
-    /// storing one when there is none; `true` when it was just created.
+    /// storing one when there is none; `true` when just created.
     pub(crate) fn load_or_create(path: &Path) -> Result<(Self, bool), AcmeError> {
         let rng = SystemRandom::new();
         let mut created = false;
@@ -55,7 +54,7 @@ impl AccountKey {
         Ok((Self { pair, rng }, created))
     }
 
-    /// The public key as a JWK, its members in the lexicographic order the
+    /// The public key as a JWK, members in the lexicographic order the
     /// thumbprint needs (RFC 7638).
     pub(crate) fn jwk(&self) -> Value {
         // An uncompressed P-256 point: 0x04, then x and y, 32 bytes each.
@@ -76,7 +75,7 @@ impl AccountKey {
         b64(&Sha256::digest(canonical.as_bytes()))
     }
 
-    /// A signed request body for `url`: the payload, or an empty one for a
+    /// A signed request body for `url`: the payload, or none for a
     /// POST-as-GET. Identified by `kid` once the account exists, by the JWK
     /// before.
     pub(crate) fn sign(

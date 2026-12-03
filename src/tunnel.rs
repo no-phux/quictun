@@ -1,35 +1,34 @@
-//! The tunnel wire, as both the relay and a service's connector speak it.
+//! The tunnel wire, as the relay and a service's connector speak it.
 //!
-//! - A service dials the relay offering [`crate::Protocol::tunnel_alpn`],
-//!   with an initial destination connection ID tagged by
-//!   [`crate::Protocol::cid_tag`].
-//! - It opens stream 0 and writes one auth preamble, `len: u32 BE` + the raw
-//!   route token ([`encode_preamble`]), at most [`MAX_TOKEN_PREAMBLE`]
-//!   bytes, and never writes to stream 0 again.
+//! - A service dials offering [`crate::Protocol::tunnel_alpn`] with an
+//!   initial destination CID tagged by [`crate::Protocol::cid_tag`].
+//! - It writes one auth preamble to stream 0, `len: u32 BE` + the raw route
+//!   token ([`encode_preamble`]), at most [`MAX_TOKEN_PREAMBLE`] bytes, then
+//!   never writes to stream 0 again.
 //! - The relay opens one bidirectional stream over the tunnel per consumer
 //!   and forwards that consumer's first stream onto it, both ways, opaquely.
 //! - Refusals are application closes with the codes below.
 //!
-//! The connection-ID tag selects the tunnel's flow-control config, which
-//! quinn fixes at accept time before the ALPN is known. It never selects a
-//! role: admission is still by ALPN.
+//! The tag selects the tunnel's flow-control config, which quinn fixes at
+//! accept time before the ALPN is known. It never selects a role: admission
+//! is by ALPN.
 
 /// Close code: bad, missing, or unknown tunnel token.
 pub const AUTH_FAILED_CODE: u32 = 0x01;
 
-/// Close code: the route is enrolled but no tunnel is live for it. Unknown
-/// routes are refused at TLS instead.
+/// Close code: the route is enrolled but has no live tunnel. Unknown routes
+/// are refused at TLS instead.
 pub const ROUTE_OFFLINE_CODE: u32 = 0x02;
 
-/// Close code: a newer claim on the same route superseded this tunnel
+/// Close code: a newer claim on the route superseded this tunnel
 /// (last-writer-wins).
 pub const RECLAIMED_CODE: u32 = 0x03;
 
-/// Close code: a peer broke the wire, such as a tunnel writing to stream 0
-/// after its preamble, or a consumer that never opened a stream.
+/// Close code: a peer broke the wire, such as writing to stream 0 after the
+/// preamble or a consumer that never opened a stream.
 pub const PROTOCOL_VIOLATION_CODE: u32 = 0x04;
 
-/// Close code: the relay is at its connection cap; existing connections are
+/// Close code: the relay is at its connection cap; live connections are
 /// unaffected.
 pub const OVER_CAP_CODE: u32 = 0x05;
 
@@ -65,8 +64,8 @@ impl CidTag {
     }
 }
 
-/// The auth preamble for `token`: `len: u32 BE` + the raw bytes. `None` when
-/// the token is longer than [`MAX_TOKEN_PREAMBLE`].
+/// The auth preamble for `token`: `len: u32 BE` + the raw bytes; `None` when
+/// the token exceeds [`MAX_TOKEN_PREAMBLE`].
 #[must_use]
 pub fn encode_preamble(token: &[u8]) -> Option<Vec<u8>> {
     if token.len() > MAX_TOKEN_PREAMBLE {

@@ -1,17 +1,17 @@
-//! Forwarding TCP through a relay (feature `forward`): what the `quictun`
-//! binary's `expose` and `connect` run.
+//! Forwarding TCP through a relay (feature `forward`): what `expose` and
+//! `connect` run.
 //!
 //! - [`expose`] holds a service's tunnel and connects each bridged consumer
-//!   to a local TCP target, redialing the relay when the tunnel drops.
+//!   to a local TCP target, redialing when the tunnel drops.
 //! - [`connect`] listens on a local TCP port and carries each accepted
 //!   connection through the relay to a route.
 //!
-//! By default the service end terminates TLS ([`ServiceTls::Terminate`])
-//! and `connect` pins its certificate, so even a plaintext TCP service
-//! crosses the relay as ciphertext. With a public certificate the same
-//! service also answers browsers arriving through the relay's TCP ingress.
-//! [`ServiceTls::Passthrough`] forwards the stream raw, for a target that
-//! speaks TLS itself. Every forward propagates half-close, as TCP does.
+//! By default the service terminates TLS ([`ServiceTls::Terminate`]) and
+//! `connect` pins its certificate, so even a plaintext TCP service crosses
+//! the relay as ciphertext. A public certificate also lets browsers reach it
+//! through the relay's TCP ingress. [`ServiceTls::Passthrough`] forwards the
+//! stream raw to a target that speaks TLS itself. Every forward propagates
+//! half-close, as TCP does.
 
 use std::net::SocketAddr;
 use std::path::Path;
@@ -27,13 +27,13 @@ use crate::connect::{ConnectError, RelayAddr, Tunnel, dial_route};
 /// How long a bridged stream has to complete its TLS handshake.
 const TLS_HANDSHAKE_DEADLINE: Duration = Duration::from_secs(10);
 
-/// First redial delay after a tunnel drops; doubles up to [`BACKOFF_CAP`].
+/// First redial delay; doubles up to [`BACKOFF_CAP`].
 const BACKOFF_BASE: Duration = Duration::from_millis(500);
 
 /// Longest redial delay.
 const BACKOFF_CAP: Duration = Duration::from_secs(30);
 
-/// How long a tunnel must stay open before it counts as admitted.
+/// How long a tunnel must stay open to count as admitted.
 pub const ADMITTED_AFTER: Duration = Duration::from_secs(2);
 
 /// How long a tunnel must stay up before its end resets the backoff.
@@ -43,7 +43,7 @@ const STABLE_TUNNEL: Duration = Duration::from_secs(30);
 const ACCEPT_ERROR_PAUSE: Duration = Duration::from_millis(100);
 
 /// How long a finished forward waits for the relay to acknowledge its last
-/// bytes, and for its close to go out.
+/// bytes and its close.
 const DRAIN_DEADLINE: Duration = Duration::from_secs(2);
 
 /// What the service end does with each bridged stream.
@@ -99,12 +99,11 @@ pub enum ServiceTlsError {
 }
 
 /// Hold a tunnel for `token`'s route and connect every bridged consumer to
-/// `target`, redialing the relay with capped backoff whenever the tunnel
-/// drops.
+/// `target`, redialing with capped backoff whenever the tunnel drops.
 ///
 /// `reachable` reads `true` while a tunnel has been up for
 /// [`ADMITTED_AFTER`] (the relay refuses within a round trip, so a tunnel
-/// still open by then was admitted) and `false` otherwise: what
+/// still open then was admitted) and `false` otherwise: what
 /// [`crate::acme::maintain`] waits on, since the CA validates through it.
 ///
 /// # Errors
@@ -161,7 +160,7 @@ pub async fn expose(
     }
 }
 
-/// Serve one tunnel until it closes: each bridged consumer runs as its own
+/// Serve one tunnel until it closes: each bridged consumer runs in its own
 /// task. Returns why the tunnel ended.
 pub async fn serve_tunnel(tunnel: &Tunnel, target: SocketAddr, tls: &ServiceTls) -> ConnectError {
     loop {
@@ -225,17 +224,17 @@ pub enum ServiceTrust {
     /// self-signed certificate `expose` keeps by default. The TLS server
     /// name is the route.
     Pin(String),
-    /// A certificate a CA in `roots` issued for `name` (an ACME certificate,
-    /// or any other public one), verified the way a browser would, so
-    /// renewal never breaks it. `name` is also the TLS server name.
+    /// A certificate a CA in `roots` issued for `name` (an ACME or public
+    /// one), verified as a browser would, so renewal never breaks it. `name`
+    /// is also the TLS server name.
     Name {
         /// The name the certificate must cover.
         name: String,
         /// The CAs trusted to issue it.
         roots: Arc<rustls::RootCertStore>,
     },
-    /// No TLS inside the stream: the service runs
-    /// [`ServiceTls::Passthrough`] and its target speaks TLS itself.
+    /// No TLS inside the stream: the service runs [`ServiceTls::Passthrough`]
+    /// and its target speaks TLS itself.
     Passthrough,
 }
 
@@ -268,9 +267,8 @@ pub struct Route {
 /// Accept local connections on `listener` and carry each through the relay
 /// to `route`, forever.
 ///
-/// A failed accept (a connection reset before accept, the process out of
-/// descriptors) is logged and retried after a short pause; it never drops
-/// the forwards in flight.
+/// A failed accept (a reset before accept, out of descriptors) is logged and
+/// retried after a short pause; forwards in flight are untouched.
 pub async fn connect(listener: TcpListener, route: Route) {
     let relay = Arc::new(RelayLink::new(route));
     loop {
@@ -352,10 +350,10 @@ impl RelayLink {
         Ok((tokio::io::join(recv, send), Lane::Shared(conn)))
     }
 
-    /// Stop using `conn` for new streams: a stream on it failed before any
+    /// Stop using `conn` for new streams: a stream failed on it before any
     /// byte came back, the sign of a connection that died without a close
     /// reaching us (a relay restart, a network change), which quinn would
-    /// otherwise only notice at its idle timeout. The next forward redials.
+    /// otherwise notice only at its idle timeout. The next forward redials.
     fn retire(&self, conn: &quinn::Connection) {
         let mut cached = self.shared.lock().unwrap_or_else(PoisonError::into_inner);
         if cached
@@ -450,8 +448,8 @@ fn named_client_config(
 }
 
 /// Let the relay acknowledge everything sent before the stream is dropped,
-/// then, when the stream had its connection to itself, close that
-/// connection (dropping it would discard undelivered stream data).
+/// then, when the stream had its own connection, close that connection
+/// (dropping it would discard undelivered stream data).
 async fn drain(stream: tokio::io::Join<quinn::RecvStream, quinn::SendStream>, lane: Lane) {
     let (_recv, send) = stream.into_inner();
     let _ = tokio::time::timeout(DRAIN_DEADLINE, send.stopped()).await;

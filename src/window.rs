@@ -1,10 +1,10 @@
 //! Congestion-tracked QUIC send windows: TCP's `NOTSENT_LOWAT` rule for quinn.
 //!
 //! quinn's default send window lets a writer on a slow link queue megabytes
-//! (seconds of lag) before it blocks. Holding the window to the congestion
+//! (seconds of lag) before blocking. Holding the window to the congestion
 //! window plus [`UNSENT_SLACK`], re-read before every partial write, queues
-//! about one round trip instead and pushes backpressure to the producer.
-//! Shared by the server's raw-QUIC and WebTransport writers and the relay.
+//! about one round trip and pushes backpressure to the producer.
+//! Used by the relay's consumer writers.
 
 use std::io;
 use std::pin::Pin;
@@ -13,8 +13,8 @@ use std::task::{Context, Poll};
 
 use tokio::io::AsyncWrite;
 
-/// Output quinn may hold beyond what the congestion window lets it send: enough
-/// to keep the path window-limited so the congestion window keeps growing.
+/// Output quinn may hold beyond what the congestion window lets it send:
+/// enough to keep the path window-limited so the window keeps growing.
 pub const UNSENT_SLACK: u64 = 16 * 1024;
 
 /// Ceiling for the tracked send window: quinn's own default.
@@ -33,9 +33,9 @@ pub const fn send_window_for(cwnd: u64) -> u64 {
 
 /// One connection's congestion-tracked send window.
 ///
-/// quinn's send window is per connection, so this is built once per
-/// connection and cloned per stream; clones share the last applied value so
-/// one writer never skips an update another writer invalidated.
+/// quinn's window is per connection, so this is built once per connection
+/// and cloned per stream; clones share the last applied value, so no writer
+/// overwrites a newer update with an older one.
 #[derive(Debug, Clone)]
 pub struct SendWindow {
     conn: quinn::Connection,
@@ -57,9 +57,9 @@ impl SendWindow {
     /// Hold the connection's send window to its congestion window plus
     /// [`UNSENT_SLACK`].
     ///
-    /// Only calls quinn's setter (which wakes the driver) on change. Read,
-    /// compare and apply happen under one lock so racing clones cannot
-    /// overwrite a newer value with an older one.
+    /// Calls quinn's setter (which wakes the driver) only on change. Read,
+    /// compare, and apply share one lock, so racing clones cannot apply a
+    /// stale value.
     pub fn track(&self) {
         let mut applied = self.applied.lock().unwrap_or_else(PoisonError::into_inner);
         let window = send_window_for(self.conn.stats().path.cwnd);
@@ -233,10 +233,9 @@ mod tests {
     }
 
     /// With acks cut off, an untracked stream buffers up to the peer's 1.25 MB
-    /// stream credit; a tracked one stops at about one congestion window plus
-    /// the slack. The untracked half keeps the test honest: if quinn's
-    /// defaults ever stop buffering, the tracked assertion alone would pass
-    /// without proving anything.
+    /// stream credit; a tracked one stops near one congestion window plus the
+    /// slack. The untracked half keeps the test honest: if quinn's defaults
+    /// stop buffering, the tracked assertion alone would prove nothing.
     #[tokio::test]
     async fn tracked_writer_blocks_near_the_congestion_window_when_the_path_stalls() {
         let (server_conn, proxy, _keep) = connect_through_proxy().await;
@@ -260,9 +259,8 @@ mod tests {
         );
     }
 
-    /// Clones share one cached value, so a writer that last set the window
-    /// still updates it after another writer on the same connection changed
-    /// it underneath.
+    /// Clones share one cached value, so a writer whose value was overwritten
+    /// by another writer on the same connection still updates it.
     #[tokio::test]
     async fn clones_share_the_applied_window() {
         let (server_conn, _proxy, _keep) = connect_through_proxy().await;
@@ -279,7 +277,7 @@ mod tests {
 
     /// Exhaust a known peer stream window, keep the next write pending, and
     /// prove another stream progresses through the same production window.
-    /// Reading the stalled stream must release that exact pending write.
+    /// Reading the stalled stream must release exactly that pending write.
     #[tokio::test]
     async fn exhausted_stream_credit_preserves_other_stream_progress() {
         tokio::time::timeout(Duration::from_secs(5), async {

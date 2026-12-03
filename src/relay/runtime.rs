@@ -1,7 +1,6 @@
-//! Relay runtime: the QUIC endpoint, its accept loop, tunnel admission,
-//! and consumer bridging. One current-thread runtime, one task per
-//! connection; per-connection failures are logged and never tear down the
-//! endpoint.
+//! Relay runtime: the QUIC endpoint, its accept loop, tunnel admission, and
+//! consumer bridging. One task per connection; per-connection failures are
+//! logged and never tear down the endpoint.
 
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
@@ -26,24 +25,24 @@ use crate::window::{SendWindow, TrackedSend};
 /// their handshake and are closed with [`crate::tunnel::OVER_CAP_CODE`].
 pub const DEFAULT_MAX_CONNS: usize = 64;
 
-/// Handshakes in flight per connection slot. A handshake takes no connection
-/// slot until it completes, so peers that start one and stall cannot lock
-/// out connectors and consumers; they only fill this separate, larger pool.
+/// Handshakes in flight per connection slot. A handshake holds no connection
+/// slot until it completes, so peers that stall mid-handshake cannot lock out
+/// connectors and consumers; they fill this separate, larger pool.
 const HANDSHAKES_PER_SLOT: usize = 4;
 
 /// How long a peer has to complete the QUIC/TLS handshake.
 const HANDSHAKE_DEADLINE: Duration = Duration::from_secs(10);
 
-/// Connections one source address may have between its first packet and
-/// its admission.
+/// Connections one source address may have between its first packet and its
+/// admission.
 ///
-/// Admission is the handshake, then a connector's auth preamble or a
-/// consumer's first stream. Address-validated and unvalidated connections
-/// are counted separately. A source past its unvalidated share must answer a
-/// Retry, so spoofing a victim's address cannot use up the victim's share;
-/// past its validated share it is refused. One address therefore holds at
-/// most twice this many of the handshake pool, never all of it. Tests
-/// shorten it via [`RelayRuntime::with_handshakes_per_source`].
+/// Admission is the handshake, then a connector's preamble or a consumer's
+/// first stream. Validated and unvalidated connections count separately. A
+/// source past its unvalidated share gets a Retry, so spoofing a victim's
+/// address cannot spend the victim's share; past its validated share it is
+/// refused. One address thus holds at most twice this many of the handshake
+/// pool, never all of it. Tests shorten it via
+/// [`RelayRuntime::with_handshakes_per_source`].
 pub const DEFAULT_HANDSHAKES_PER_SOURCE: usize = 16;
 
 /// QUIC idle timeout, matching [`crate::connect`]'s.
@@ -52,7 +51,7 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 /// Keep-alive interval, well under [`IDLE_TIMEOUT`].
 const KEEP_ALIVE: Duration = Duration::from_secs(10);
 
-/// How long a connector has to present its stream-0 auth preamble; bounds a
+/// How long a connector has to present its stream-0 preamble; bounds a
 /// slow-loris on the tunnel leg. Tests shorten it via
 /// [`RelayRuntime::with_preamble_deadline`].
 const PREAMBLE_DEADLINE: Duration = Duration::from_secs(5);
@@ -65,15 +64,15 @@ pub(crate) const CONSUMER_STREAM_DEADLINE: Duration = Duration::from_secs(5);
 /// How long shutdown waits for close frames to drain before returning.
 const SHUTDOWN_DRAIN: Duration = Duration::from_secs(2);
 
-/// Per-stream receive window a tunnel grants the service: one stream per
+/// Per-stream receive window a tunnel grants the service, one stream per
 /// bridged consumer.
 ///
-/// Credit the relay has granted but not forwarded is lag. Held small, a slow
-/// consumer blocks the service's writer quickly, so an interactive service
-/// can drop or coalesce output instead of queueing seconds of it. Only
-/// tagged tunnels get it (see [`Protocol::cid_tag`]): consumers keep quinn's
-/// defaults so uploads stay fast, and untagged tunnels are logged. Being per
-/// stream, one stalled consumer never holds back another.
+/// Granted-but-unforwarded credit is lag. Held small, a slow consumer blocks
+/// the service's writer quickly, so an interactive service can drop or
+/// coalesce output instead of queueing seconds of it. Only tagged tunnels get
+/// it (see [`Protocol::cid_tag`]); consumers keep quinn's defaults so uploads
+/// stay fast, and untagged tunnels are logged. Being per stream, one stalled
+/// consumer never holds back another.
 ///
 /// This caps each consumer at one window per service-to-relay round trip
 /// (about 5 Mbit/s at 100 ms); 64 KiB was measured to carry realistic floods
@@ -83,8 +82,8 @@ const TUNNEL_STREAM_RECEIVE_WINDOW: u32 = 64 * 1024;
 /// Receive credit per stream on a multiplexed consumer connection.
 const MULTIPLEXED_STREAM_WINDOW: u32 = 256 * 1024;
 
-/// Receive credit per multiplexed consumer connection, all its streams
-/// together: what one such peer can make the relay hold.
+/// Receive credit per multiplexed consumer connection, all streams together:
+/// what one such peer can make the relay hold.
 const MULTIPLEXED_CONNECTION_WINDOW: u32 = 4 * 1024 * 1024;
 
 /// How long a multiplexed consumer connection may have no stream bridged
@@ -103,11 +102,11 @@ fn transport_config(tunnel: bool, protocol: &Protocol) -> quinn::TransportConfig
     if tunnel {
         transport.stream_receive_window(quinn::VarInt::from_u32(TUNNEL_STREAM_RECEIVE_WINDOW));
     } else if protocol.consumer_streams > 1 {
-        // A multiplexed consumer may have this many streams open at once,
-        // and its credit is bounded per stream and per connection: quinn's
-        // defaults (1.25 MB a stream, no connection limit) times many
-        // streams would let one unauthenticated peer make the relay buffer
-        // hundreds of megabytes toward a service that stopped reading.
+        // A multiplexed consumer may have this many streams open at once, so
+        // its credit is bounded per stream and per connection: quinn's
+        // defaults (1.25 MB a stream, no connection limit) times many streams
+        // would let one unauthenticated peer make the relay buffer hundreds of
+        // megabytes toward a service that stopped reading.
         transport.max_concurrent_bidi_streams(quinn::VarInt::from_u32(protocol.consumer_streams));
         transport.stream_receive_window(quinn::VarInt::from_u32(MULTIPLEXED_STREAM_WINDOW));
         transport.receive_window(quinn::VarInt::from_u32(MULTIPLEXED_CONNECTION_WINDOW));
@@ -118,10 +117,10 @@ fn transport_config(tunnel: bool, protocol: &Protocol) -> quinn::TransportConfig
 /// Everything the relay needs to run.
 #[derive(Debug, Clone)]
 pub struct RelayConfig {
-    /// Address the QUIC endpoint binds. Always explicit — there is no
-    /// default listen address, so accidental exposure requires typing it.
+    /// Address the QUIC endpoint binds. Always explicit: no default listen
+    /// address, so accidental exposure requires typing it.
     pub listen: SocketAddr,
-    /// PEM certificate path (provisioned self-signed when missing).
+    /// PEM certificate path (a self-signed one is provisioned when missing).
     pub cert_path: PathBuf,
     /// PEM private-key path (provisioned alongside the certificate).
     pub key_path: PathBuf,
@@ -132,10 +131,10 @@ pub struct RelayConfig {
     /// The ALPNs and connection-ID tag this relay serves.
     pub protocol: Protocol,
     /// Consumers one route may have bridged at once, so one tenant cannot
-    /// take every connection slot; `None` leaves only [`Self::max_conns`].
+    /// take every slot; `None` leaves only [`Self::max_conns`].
     pub max_conns_per_route: Option<usize>,
-    /// A TCP listener for clients that cannot speak QUIC, routed on their
-    /// TLS `ClientHello`'s server name; `None` serves QUIC only.
+    /// A TCP listener for clients that cannot speak QUIC, routed by the TLS
+    /// `ClientHello`'s server name; `None` serves QUIC only.
     pub tcp_ingress: Option<TcpIngress>,
 }
 
@@ -187,9 +186,8 @@ impl RelayRuntime {
     }
 
     /// Append every byte the relay forwards between a consumer and its
-    /// tunnel, in both directions, as it forwards it. This is everything a
-    /// relay operator could record of a bridged session; it does
-    /// not change what is forwarded.
+    /// tunnel, in both directions, as it forwards it: everything an operator
+    /// could record of a bridged session. Changes nothing about forwarding.
     #[must_use]
     pub fn with_observed_consumer_bytes(mut self, observed: Arc<Mutex<Vec<u8>>>) -> Self {
         self.observers.consumer_bytes = Some(observed);
@@ -222,15 +220,15 @@ impl RelayRuntime {
 
     /// Run the relay until `shutdown` resolves or the endpoint closes.
     ///
-    /// The token store is re-read whenever it changed, so minting a route
-    /// and deleting a line take effect without a restart.
+    /// The token store is re-read whenever it changes, so minting a route or
+    /// deleting a line takes effect without a restart.
     pub async fn run_async(self, shutdown: impl Future<Output = ()>) -> Result<(), RelayError> {
         self.bind()?.serve(shutdown).await
     }
 
     /// Validate the state files, build the endpoint, and bind the socket
-    /// without serving yet, so the caller can learn the resolved address.
-    /// Must be called within a tokio runtime context.
+    /// without serving, so the caller can learn the resolved address. Must run
+    /// inside a tokio runtime.
     pub fn bind(self) -> Result<BoundRelay, RelayError> {
         let config = self.config;
         config.protocol.validate().map_err(RelayError::Protocol)?;
@@ -288,7 +286,7 @@ pub(crate) struct Shared {
     /// Connection slots, `max_conns` of them, held for a connection's life.
     pub(crate) slots: Arc<Semaphore>,
     /// Admissions in progress (a QUIC handshake, a TCP `ClientHello`), held
-    /// apart from [`Self::slots`] so peers that stall before admission can
+    /// apart from [`Self::slots`], so peers that stall before admission can
     /// never lock out connectors and consumers.
     pub(crate) handshakes: Arc<Semaphore>,
     /// Admissions in progress per source address (and whether it was
@@ -323,7 +321,7 @@ impl Shared {
     }
 }
 
-/// A relay whose endpoint is bound but not yet serving — the output of
+/// A relay whose endpoint is bound but not serving: the output of
 /// [`RelayRuntime::bind`], consumed by [`Self::serve`].
 #[derive(Debug)]
 pub struct BoundRelay {
@@ -343,8 +341,8 @@ pub struct BoundRelay {
 }
 
 impl BoundRelay {
-    /// The endpoint's resolved bound address: when the config asked for
-    /// port 0, this carries the OS-assigned port.
+    /// The endpoint's resolved bound address: with port 0 in the config, the
+    /// OS-assigned port.
     #[must_use]
     pub const fn local_addr(&self) -> SocketAddr {
         self.local_addr
@@ -424,9 +422,9 @@ struct AdmittedHandshake {
 
 /// Take a handshake slot and a source share for `incoming`, or turn it away
 /// without spawning anything: a stateless refusal when every slot is busy or
-/// the source's validated share is spent, and a Retry (proof the source
-/// address is real) once half the slots are busy or the source's unvalidated
-/// share is spent, so spoofed Initials can never occupy more than half, nor
+/// the source's validated share is spent, and a Retry (proof the address is
+/// real) once half the slots are busy or the source's unvalidated share is
+/// spent. Spoofed Initials can thus never occupy more than half the pool nor
 /// crowd out the address they spoof.
 fn admit_handshake(
     incoming: quinn::Incoming,
@@ -462,12 +460,11 @@ fn admit_handshake(
     })
 }
 
-/// Drive one accepted connection to its leg by negotiated ALPN, never by
-/// what it sends. The handshake runs under its own
-/// slot and deadline; the connection slot is taken only once it completes
-/// and is held throughout, and the source share until the leg's admission
-/// step (preamble or first stream) ends. The flow-control config is chosen
-/// first from the connection-ID tag.
+/// Drive one accepted connection to its leg by negotiated ALPN, never by what
+/// it sends. The handshake runs under its own slot and deadline; the
+/// connection slot is taken only once it completes and held throughout, and
+/// the source share until the leg's admission step (preamble or first stream).
+/// Flow control is chosen first from the connection-ID tag.
 async fn handle_connection(admitted: AdmittedHandshake, shared: Arc<Shared>) {
     let AdmittedHandshake {
         incoming,
@@ -525,8 +522,8 @@ async fn handle_connection(admitted: AdmittedHandshake, shared: Arc<Shared>) {
     }
 }
 
-/// Append a consumer SNI rustls already accepted. Absent observer or absent
-/// name records nothing; the handshake decision has already been made.
+/// Append a consumer SNI rustls already accepted. An absent observer or name
+/// records nothing; the handshake decision is already made.
 pub(crate) fn note_consumer_sni(observed: Option<&Arc<Mutex<Vec<String>>>>, name: Option<&str>) {
     let (Some(observed), Some(name)) = (observed, name) else {
         return;
@@ -636,11 +633,11 @@ async fn admit_tunnel(
     tracing::info!(route = %route, %remote, "tunnel down");
 }
 
-/// Bridge a consumer onto its route's live tunnel: its first stream, and
-/// with [`Protocol::consumer_streams`] above one every stream it opens,
-/// each onto a fresh tunnel stream. What crosses is the consumer's
-/// end-to-end TLS session with the service, ciphertext the relay holds no
-/// key for; the tap records it for tests.
+/// Bridge a consumer onto its route's live tunnel: its first stream, and with
+/// [`Protocol::consumer_streams`] above one every stream it opens, each onto a
+/// fresh tunnel stream. What crosses is the consumer's end-to-end TLS session
+/// with the service, ciphertext the relay holds no key for; the tap records it
+/// for tests.
 async fn bridge_consumer(
     conn: quinn::Connection,
     server_name: Option<String>,
@@ -699,8 +696,8 @@ struct ConsumerLeg {
 enum StreamRefusal {
     /// The route is at its consumer cap.
     OverCap,
-    /// The tunnel is alive but did not open a stream in time (the service at
-    /// its stream limit, or stalled): only this stream is refused.
+    /// The tunnel is alive but opened no stream in time (the service at its
+    /// stream limit, or stalled): only this stream is refused.
     Busy,
     /// The tunnel is gone.
     Offline,
@@ -708,9 +705,9 @@ enum StreamRefusal {
 
 impl ConsumerLeg {
     /// One stream per connection: the tunnel wire has no consumer-group
-    /// envelope, so for a protocol whose service treats each tunnel stream
-    /// as its own authenticated consumer, a forwarded second stream would
-    /// look like a new one. Extra streams are refused.
+    /// envelope, so for a protocol whose service treats each tunnel stream as
+    /// its own authenticated consumer, a forwarded second stream would look
+    /// like a new one. Extra streams are refused.
     async fn single_stream(self, first: (quinn::SendStream, quinn::RecvStream)) {
         let remote = self.conn.remote_address();
         let route = &self.route;
@@ -736,9 +733,9 @@ impl ConsumerLeg {
                             self.conn.close(ROUTE_OFFLINE_CODE.into(), b"route offline");
                         }
                         // Dropping the connection discards stream data quinn
-                        // has not delivered yet, such as the tail of a reply;
-                        // the consumer closes once it has read the FIN, so
-                        // give it that long.
+                        // has not delivered, such as a reply's tail; the
+                        // consumer closes once it read the FIN, so give it
+                        // that long.
                         Ok(()) => {
                             let _ = tokio::time::timeout(SHUTDOWN_DRAIN, self.conn.closed()).await;
                         }
@@ -758,14 +755,13 @@ impl ConsumerLeg {
         tracing::debug!(route = %route, %remote, refused_streams, "consumer bridge ended");
     }
 
-    /// Every stream the consumer opens is bridged onto its own tunnel
-    /// stream, until the consumer closes the connection. quinn's stream
-    /// limit (set from [`Protocol::consumer_streams`]) bounds how many are
-    /// open at once; each takes one of the route's units while it lasts.
+    /// Every stream the consumer opens is bridged onto its own tunnel stream
+    /// until it closes the connection. quinn's stream limit (from
+    /// [`Protocol::consumer_streams`]) bounds how many are open at once; each
+    /// holds one of the route's units while it lasts.
     ///
-    /// A connection with no stream bridged for [`Shared::multiplexed_idle`]
-    /// is closed, so an idle client gives its connection slot back (it
-    /// redials when it next needs one).
+    /// A connection with no stream bridged for [`Shared::multiplexed_idle`] is
+    /// closed, so an idle client returns its slot (it redials when needed).
     async fn multiplexed(self, first: (quinn::SendStream, quinn::RecvStream)) {
         let remote = self.conn.remote_address();
         let idle_after = self.shared.multiplexed_idle;

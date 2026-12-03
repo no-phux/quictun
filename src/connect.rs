@@ -1,9 +1,9 @@
 //! The two client legs: a service's [`Tunnel`] to the relay, and a
 //! consumer's [`dial_route`] through it.
 //!
-//! Both pin the relay's leaf ([`crate::pin`]). Neither runs anything inside
-//! the bridged stream: a service and its consumers should run their own TLS
-//! session there, so the relay forwards only ciphertext.
+//! Both pin the relay's leaf ([`crate::pin`]). Neither touches what crosses
+//! the bridged stream: the peers should run their own TLS there, so the
+//! relay forwards ciphertext only.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
@@ -15,11 +15,11 @@ use crate::tunnel::{AUTH_FAILED_CODE, encode_preamble};
 /// QUIC idle timeout, matching the relay's.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Keep-alive interval, well under [`IDLE_TIMEOUT`] to hold NAT bindings.
+/// Keep-alive interval, well under [`IDLE_TIMEOUT`], to hold NAT bindings.
 const KEEP_ALIVE: Duration = Duration::from_secs(10);
 
-/// Consumers the relay may have bridged onto one tunnel at once (quinn's
-/// default of 100 would make the 101st wait).
+/// Consumers the relay may bridge onto one tunnel at once (quinn's default
+/// of 100 would make the 101st wait).
 const TUNNEL_STREAMS: u32 = 4096;
 
 /// Why a client leg could not be established.
@@ -35,7 +35,7 @@ pub enum ConnectError {
     #[error("connect: {0}")]
     Connect(#[from] quinn::ConnectError),
     /// The handshake or the connection failed; a refusal arrives here as an
-    /// application close carrying one of the [`crate::tunnel`] codes.
+    /// application close carrying a [`crate::tunnel`] code.
     #[error("connection: {0}")]
     Connection(#[from] quinn::ConnectionError),
     /// Writing the preamble failed.
@@ -81,17 +81,17 @@ pub struct Tunnel {
     /// Kept so the I/O driver lives as long as the tunnel.
     endpoint: quinn::Endpoint,
     conn: quinn::Connection,
-    /// Stream 0, held open: finishing it is not a violation, but the relay
-    /// reads nothing more from it and a service has nothing more to say.
+    /// Stream 0, held open: the relay reads nothing more from it, and a
+    /// service has nothing more to say. Finishing it is not a violation.
     _stream0: (quinn::SendStream, quinn::RecvStream),
 }
 
 impl Tunnel {
     /// Dial `relay` as a tunnel for whichever route `token` is enrolled for.
     ///
-    /// The relay may close a token it does not know only after reading the
-    /// preamble, so a refusal can surface from [`Self::accept`] rather than
-    /// here; [`ConnectError::is_auth_refused`] names it either way.
+    /// The relay can refuse an unknown token only after reading the preamble,
+    /// so the refusal may surface from [`Self::accept`] instead;
+    /// [`ConnectError::is_auth_refused`] names it either way.
     ///
     /// # Errors
     ///
@@ -109,7 +109,7 @@ impl Tunnel {
             .fresh_cid()
             .map_err(|_| ConnectError::Random)?;
         config.initial_dst_cid_provider(Arc::new(move || cid));
-        // The relay ignores a tunnel's server name; any valid one will do.
+        // The relay ignores a tunnel's server name; any valid one works.
         let (endpoint, conn) = connect(relay.addr, "tunnel", config).await?;
         let (mut send, recv) = conn.open_bi().await?;
         send.write_all(&preamble).await?;
@@ -156,9 +156,9 @@ pub type Consumer = (
 /// relay's consumer ALPNs), and open the stream the relay bridges.
 ///
 /// An unknown route fails the handshake; an enrolled route with no live
-/// tunnel closes with [`crate::tunnel::ROUTE_OFFLINE_CODE`], which surfaces
-/// on the first read or write of the stream. quinn sends a stream's opening
-/// lazily, so the relay sees it only once the consumer writes.
+/// tunnel closes with [`crate::tunnel::ROUTE_OFFLINE_CODE`], surfacing on the
+/// stream's first read or write. quinn opens streams lazily, so the relay
+/// sees it only once the consumer writes.
 ///
 /// # Errors
 ///
@@ -176,7 +176,6 @@ pub async fn dial_route(
 /// [`dial_route`] without opening a stream: for a relay whose protocol
 /// bridges every stream ([`Protocol::consumer_streams`] above one), one
 /// connection then carries many consumers, each `open_bi` its own.
-///
 /// # Errors
 ///
 /// The dial or the handshake failed.

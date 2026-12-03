@@ -1,12 +1,12 @@
-//! Ownership and mode checks for the secret files the TLS-terminating crates
-//! read: a listener's private key, the relay's route-token store, and a relay
-//! connector's token file.
+//! Ownership and mode checks for the secret files this crate reads: a
+//! listener's private key, the relay's route-token store, and a connector's
+//! token file.
 //!
 //! A secret another account can replace hands that account the listener (a
-//! swapped key or token), and one it can read hands it the credential. Each
-//! [`SecretFile`] kind says which of those it refuses outright and which it
-//! only warns about, so an operator setup that already works (a key readable
-//! by an `ssl-cert` group, a hand-edited token store) keeps working, loudly.
+//! swapped key or token); one it can read hands it the credential. Each
+//! [`SecretFile`] kind says which it refuses and which it only warns about, so
+//! a working operator setup (a key readable by an `ssl-cert` group, a
+//! hand-edited token store) keeps working, loudly.
 
 use std::fs::Metadata;
 use std::os::unix::fs::MetadataExt as _;
@@ -15,15 +15,15 @@ use std::path::Path;
 /// What kind of secret a file holds, which sets how strictly it is checked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SecretFile {
-    /// A TLS private key. Refused when another account (other than root)
-    /// owns it, when others can read it, or when anyone but the owner can
-    /// write it; readable by the group only warns.
+    /// A TLS private key. Refused when another account (other than root) owns
+    /// it, when others can read it, or when anyone but the owner can write it;
+    /// group-readable only warns.
     PrivateKey,
-    /// The relay's route-token store. Refused when another account owns it
-    /// or anyone but the owner can write it; readable by others only warns.
+    /// The relay's route-token store. Refused when another account owns it or
+    /// anyone but the owner can write it; readable by others only warns.
     TokenStore,
-    /// A single owner-only token file. Refused when another account owns it
-    /// or it carries any group or other permission.
+    /// A single owner-only token file. Refused when another account owns it or
+    /// it carries any group or other permission.
     OwnerOnlyToken,
 }
 
@@ -107,8 +107,7 @@ pub fn check_metadata(
     Ok(None)
 }
 
-/// [`check_metadata`] for the file at `path`, as this process's effective
-/// uid.
+/// [`check_metadata`] for the file at `path`, as this process's effective uid.
 ///
 /// # Errors
 ///
@@ -184,8 +183,8 @@ mod tests {
         if metadata.uid() == 0 {
             return;
         }
-        // Seen from root's side, the owner is foreign; the key check admits
-        // only a root owner, never a root reader.
+        // Seen from root's side the owner is foreign; the key check admits only
+        // a root owner, never a root reader.
         assert!(check_metadata(&path, &metadata, SecretFile::PrivateKey, 0).is_err());
     }
 }

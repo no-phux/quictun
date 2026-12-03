@@ -1,6 +1,5 @@
 //! Bounded in-flight counts per key: how many admissions one source address
 //! may have in progress, and how many consumers one route may have bridged.
-
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -43,7 +42,7 @@ impl<K: Hash + Eq + Clone> Shares<K> {
     }
 }
 
-/// One held unit; returned on drop, and the map entry goes with the last one
+/// One held unit; returned on drop, and the map entry goes with the last one,
 /// so the map stays bounded by what is in flight.
 #[derive(Debug)]
 pub(crate) struct Share<K: Hash + Eq + Clone> {

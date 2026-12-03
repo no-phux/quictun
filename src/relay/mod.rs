@@ -3,14 +3,14 @@
 //!
 //! A service dials out under [`Protocol::tunnel_alpn`] and proves a route
 //! token on stream 0 ([`crate::tunnel`]); consumers dial in under one of
-//! [`Protocol::consumer_alpns`] and name the route in the TLS server name.
-//! The relay splices each admitted consumer onto a fresh stream over the
-//! route's tunnel.
+//! [`Protocol::consumer_alpns`] naming the route in the TLS server name. The
+//! relay splices each admitted consumer onto a fresh stream over the route's
+//! tunnel.
 //!
 //! The relay **never reads what it forwards**: its only parse is the
-//! tunnel's stream-0 preamble, and a consumer's bytes cross opaquely.
-//! Consumer hellos whose server name is absent or not an enrolled route are
-//! refused at the TLS layer, before any application byte flows.
+//! tunnel's stream-0 preamble. Consumer hellos with an absent or unenrolled
+//! server name are refused at the TLS layer, before any application byte
+//! flows.
 
 use std::path::{Path, PathBuf};
 
@@ -117,8 +117,8 @@ pub enum RelayError {
     },
 
     /// A secret file (the TLS key or the route-token store) is owned by
-    /// another account, or other accounts can replace it (or, for the key,
-    /// read it). Carries the refusal and its fix.
+    /// another account, or others can replace it (or, for the key, read it).
+    /// Carries the refusal and its fix.
     #[error("{0}")]
     InsecureFile(String),
 
@@ -152,7 +152,7 @@ pub enum RelayError {
     Protocol(&'static str),
 }
 
-/// Maps provisioning errors onto the relay's own vocabulary so operator
+/// Maps provisioning errors onto the relay's vocabulary, so operator
 /// messages keep the relay's wording.
 impl From<crate::cert::CertError> for RelayError {
     fn from(err: crate::cert::CertError) -> Self {
