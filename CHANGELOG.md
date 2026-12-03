@@ -5,6 +5,13 @@ All notable changes to quictun are recorded here. Versions follow
 the minor. Entries after 0.1.0 are written by release-please from the commit
 log.
 
+## [0.1.1](https://github.com/no-phux/quictun/compare/v0.1.0...v0.1.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** update yanked pin-project-lite to 0.2.19 ([6cae875](https://github.com/no-phux/quictun/commit/6cae87554ccc64bfe6bf3e50cf0ce88b8dac99e2))
+
 ## 0.1.0 (2026-12-02)
 
 The first release from this repository. quictun was developed inside
