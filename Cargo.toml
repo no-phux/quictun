@@ -1,7 +1,7 @@
 [package]
 name = "quictun"
 description = "A blind QUIC tunnel relay: services behind NAT dial out, consumers dial in by route name in the TLS server name, and the relay splices their streams without reading them."
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
