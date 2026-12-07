@@ -5,6 +5,19 @@ All notable changes to quictun are recorded here. Versions follow
 the minor. Entries after 0.1.0 are written by release-please from the commit
 log.
 
+## [0.2.0](https://github.com/no-phux/quictun/compare/v0.1.0...v0.2.0) (2026-12-07)
+
+
+### Features
+
+* offer post-quantum X25519MLKEM768 key exchange ([f0f1015](https://github.com/no-phux/quictun/commit/f0f1015c07d3ae09c80a2b4554a7d35a5e92511e))
+
+
+### Bug Fixes
+
+* **deps:** update serde_json to 1.0.157 for RUSTSEC-2026-0649 and -0650 ([0524f55](https://github.com/no-phux/quictun/commit/0524f55baff053d50a7665a19a8975f704ca6bd4))
+* **deps:** update yanked pin-project-lite to 0.2.19 ([6cae875](https://github.com/no-phux/quictun/commit/6cae87554ccc64bfe6bf3e50cf0ce88b8dac99e2))
+
 ## 0.1.0 (2026-12-02)
 
 The first release from this repository. quictun was developed inside
