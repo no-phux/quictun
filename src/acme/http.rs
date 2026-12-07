@@ -115,13 +115,11 @@ async fn exchange(
 ) -> Result<Response, AcmeError> {
     let parsed = parse_url(url)?;
     let http = |err: std::io::Error| AcmeError::Http(format!("{method} {url}: {err}"));
-    let config = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .map_err(|err| AcmeError::Http(err.to_string()))?
-    .with_root_certificates(Arc::clone(roots))
-    .with_no_client_auth();
+    let config = rustls::ClientConfig::builder_with_provider(Arc::new(crate::crypto::provider()))
+        .with_safe_default_protocol_versions()
+        .map_err(|err| AcmeError::Http(err.to_string()))?
+        .with_root_certificates(Arc::clone(roots))
+        .with_no_client_auth();
     let name = rustls::pki_types::ServerName::try_from(parsed.host.to_owned())
         .map_err(|err| AcmeError::Protocol(format!("bad host in {url}: {err}")))?;
     let tcp = tokio::net::TcpStream::connect((parsed.host, parsed.port))

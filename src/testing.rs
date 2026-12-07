@@ -99,17 +99,15 @@ pub fn server_tls(dir: &std::path::Path, alpn: Option<&[u8]>) -> rustls::ServerC
     let cert = dir.join("cert.pem");
     let key = dir.join("key.pem");
     crate::cert::ensure_self_signed(&cert, &key).expect("provision cert");
-    let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_protocol_versions(&[&rustls::version::TLS13])
-    .expect("tls13")
-    .with_no_client_auth()
-    .with_single_cert(
-        crate::cert::load_certs(&cert).expect("certs"),
-        crate::cert::load_key(&key).expect("key"),
-    )
-    .expect("server tls");
+    let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(crate::crypto::provider()))
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .expect("tls13")
+        .with_no_client_auth()
+        .with_single_cert(
+            crate::cert::load_certs(&cert).expect("certs"),
+            crate::cert::load_key(&key).expect("key"),
+        )
+        .expect("server tls");
     if let Some(alpn) = alpn {
         tls.alpn_protocols = vec![alpn.to_vec()];
     }

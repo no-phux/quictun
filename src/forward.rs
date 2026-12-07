@@ -76,12 +76,11 @@ pub fn service_tls_config(
 ) -> Result<rustls::ServerConfig, ServiceTlsError> {
     let certs = crate::cert::load_certs(cert_path)?;
     let key = crate::cert::load_key(key_path)?;
-    let mut config = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_protocol_versions(&[&rustls::version::TLS13])?
-    .with_no_client_auth()
-    .with_single_cert(certs, key)?;
+    let mut config =
+        rustls::ServerConfig::builder_with_provider(Arc::new(crate::crypto::provider()))
+            .with_protocol_versions(&[&rustls::version::TLS13])?
+            .with_no_client_auth()
+            .with_single_cert(certs, key)?;
     config.alpn_protocols = alpns;
     Ok(config)
 }
@@ -437,13 +436,13 @@ impl RelayLink {
 fn named_client_config(
     roots: &Arc<rustls::RootCertStore>,
 ) -> std::io::Result<rustls::ClientConfig> {
-    Ok(rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_protocol_versions(&[&rustls::version::TLS13])
-    .map_err(|err| std::io::Error::other(err.to_string()))?
-    .with_root_certificates(Arc::clone(roots))
-    .with_no_client_auth())
+    Ok(
+        rustls::ClientConfig::builder_with_provider(Arc::new(crate::crypto::provider()))
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .map_err(|err| std::io::Error::other(err.to_string()))?
+            .with_root_certificates(Arc::clone(roots))
+            .with_no_client_auth(),
+    )
 }
 
 /// Let the relay acknowledge everything sent before the stream is dropped,

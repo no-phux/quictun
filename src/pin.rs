@@ -56,7 +56,7 @@ pub fn client_config(pin: &str, alpn: &[u8]) -> Result<rustls::ClientConfig, rus
 ///
 /// As [`client_config`].
 pub fn stream_client_config(pin: &str) -> Result<rustls::ClientConfig, rustls::Error> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(crate::crypto::provider());
     let verifier = Arc::new(PinnedLeaf {
         pin: normalize(pin),
         provider: Arc::clone(&provider),
@@ -150,7 +150,7 @@ mod tests {
         let theirs = CertificateDer::from(vec![4, 5, 6]);
         let verifier = PinnedLeaf {
             pin: normalize(&fingerprint(&ours)),
-            provider: Arc::new(rustls::crypto::ring::default_provider()),
+            provider: Arc::new(crate::crypto::provider()),
         };
         let name = ServerName::try_from("route").unwrap();
         let now = UnixTime::now();

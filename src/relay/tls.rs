@@ -38,7 +38,7 @@ pub(crate) fn server_config(
 ) -> Result<rustls::ServerConfig, RelayError> {
     let certs = cert::load_certs(cert_path)?;
     let key = cert::load_key(key_path)?;
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(crate::crypto::provider());
     let signing_key = provider.key_provider.load_private_key(key)?;
     let certified = Arc::new(rustls::sign::CertifiedKey::new(certs, signing_key));
 

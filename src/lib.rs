@@ -31,6 +31,7 @@ pub mod acme;
 #[cfg(feature = "provision")]
 pub mod cert;
 pub mod connect;
+pub mod crypto;
 #[cfg(feature = "forward")]
 pub mod forward;
 pub mod pin;

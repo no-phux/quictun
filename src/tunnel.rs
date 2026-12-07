@@ -57,7 +57,7 @@ impl CidTag {
     pub fn fresh_cid(self) -> Result<quinn::ConnectionId, rustls::crypto::GetRandomFailed> {
         let mut bytes = [0_u8; CID_LEN];
         bytes[..self.0.len()].copy_from_slice(&self.0);
-        rustls::crypto::ring::default_provider()
+        crate::crypto::provider()
             .secure_random
             .fill(&mut bytes[self.0.len()..])?;
         Ok(quinn::ConnectionId::new(&bytes))

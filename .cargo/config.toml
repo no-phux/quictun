@@ -1,0 +1,4 @@
+[env]
+# Build aws-lc (the post-quantum key exchange) from its vendored source, never
+# a system copy whose version nobody pinned.
+AWS_LC_SYS_USE_SYSTEM = "0"

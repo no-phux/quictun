@@ -194,13 +194,12 @@ impl rustls::server::ResolvesServerCert for AcmeCerts {
 /// should list `http/1.1`.
 #[must_use]
 pub fn service_config(certs: Arc<AcmeCerts>, alpns: Vec<Vec<u8>>) -> rustls::ServerConfig {
-    let mut config = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .unwrap_or_else(|_| unreachable!("ring supports the safe default versions"))
-    .with_no_client_auth()
-    .with_cert_resolver(certs);
+    let mut config =
+        rustls::ServerConfig::builder_with_provider(Arc::new(crate::crypto::provider()))
+            .with_safe_default_protocol_versions()
+            .unwrap_or_else(|_| unreachable!("ring supports the safe default versions"))
+            .with_no_client_auth()
+            .with_cert_resolver(certs);
     config.alpn_protocols = alpns;
     config.alpn_protocols.push(ACME_TLS_ALPN.to_vec());
     config
@@ -302,7 +301,7 @@ fn certified_key(
     certs: Vec<rustls::pki_types::CertificateDer<'static>>,
     key: rustls::pki_types::PrivateKeyDer<'static>,
 ) -> Result<rustls::sign::CertifiedKey, AcmeError> {
-    let provider = rustls::crypto::ring::default_provider();
+    let provider = crate::crypto::provider();
     let signing = provider
         .key_provider
         .load_private_key(key)
@@ -636,7 +635,7 @@ fn challenge_certificate(
     // Built here from this very key, so no `keys_match` check: that parses the
     // certificate with webpki, which refuses the critical acmeIdentifier
     // extension RFC 8737 requires.
-    let signing = rustls::crypto::ring::default_provider()
+    let signing = crate::crypto::provider()
         .key_provider
         .load_private_key(key_der)
         .map_err(|err| AcmeError::Crypto(err.to_string()))?;
