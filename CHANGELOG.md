@@ -5,6 +5,17 @@ All notable changes to quictun are recorded here. Versions follow
 the minor. Entries after 0.1.0 are written by release-please from the commit
 log.
 
+## [0.3.0](https://github.com/no-phux/quictun/compare/v0.2.0...v0.3.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* a peer without X25519MLKEM768 (quictun 0.1) can no longer connect. A relay certificate that already exists keeps working, pin and all.
+
+### Features
+
+* take only post-quantum key exchange, and sign with ML-DSA-87 ([5349fc3](https://github.com/no-phux/quictun/commit/5349fc3f210bd3f01f0f800d3445570073b97457))
+
 ## [0.2.0](https://github.com/no-phux/quictun/compare/v0.1.0...v0.2.0) (2026-12-07)
 
 
