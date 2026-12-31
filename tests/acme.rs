@@ -365,14 +365,13 @@ impl MockCa {
         expected.extend_from_slice(&sha2::Sha256::digest(key_authorization.as_bytes()));
 
         let seen = Arc::new(Mutex::new(None));
-        let mut config = rustls::ClientConfig::builder_with_provider(Arc::new(
-            rustls::crypto::ring::default_provider(),
-        ))
-        .with_safe_default_protocol_versions()
-        .unwrap()
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(Capture(Arc::clone(&seen))))
-        .with_no_client_auth();
+        let mut config =
+            rustls::ClientConfig::builder_with_provider(Arc::new(quictun::crypto::provider()))
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .dangerous()
+                .with_custom_certificate_verifier(Arc::new(Capture(Arc::clone(&seen))))
+                .with_no_client_auth();
         config.alpn_protocols = vec![b"acme-tls/1".to_vec()];
         let tcp = tokio::net::TcpStream::connect(self.ingress).await.unwrap();
         let name = rustls::pki_types::ServerName::try_from(DOMAIN).unwrap();
@@ -398,8 +397,7 @@ impl MockCa {
             .subject_alternative_name()
             .ok()
             .flatten()
-            .map(|san| format!("{:?}", san.value))
-            .unwrap_or_default();
+            .map_or_else(String::new, |san| format!("{:?}", san.value));
         carries && names.contains(DOMAIN)
     }
 }
@@ -441,7 +439,7 @@ impl rustls::client::danger::ServerCertVerifier for Capture {
     }
 
     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
-        rustls::crypto::ring::default_provider()
+        quictun::crypto::provider()
             .signature_verification_algorithms
             .supported_schemes()
     }
@@ -454,14 +452,12 @@ async fn serve_ca(ca: TestCa, ingress: SocketAddr) -> String {
         .collect::<Result<Vec<_>, _>>()
         .unwrap();
     let key = rustls::pki_types::PrivateKeyDer::from_pem_slice(key_pem.as_bytes()).unwrap();
-    let tls = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .unwrap()
-    .with_no_client_auth()
-    .with_single_cert(chain, key)
-    .unwrap();
+    let tls = rustls::ServerConfig::builder_with_provider(Arc::new(quictun::crypto::provider()))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(chain, key)
+        .unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!(
         "https://localhost:{}",

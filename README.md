@@ -109,10 +109,12 @@ data.
   certificate; services and consumers pin its SHA-256 fingerprint. No CA and
   no name check.
 - **Recorded traffic and quantum computers.** Every TLS session quictun runs
-  (to the relay, and `expose`/`connect` inside the stream) prefers the hybrid
-  post-quantum key exchange X25519MLKEM768, so a session recorded today stays
-  private against a future quantum computer. A peer without it, such as an
-  older quictun, falls back to X25519.
+  (to the relay, and `expose`/`connect` inside the stream) uses the hybrid
+  post-quantum key exchange X25519MLKEM768 and nothing else, so a session
+  recorded today stays private against a future quantum computer. A peer
+  without it, such as quictun 0.1, cannot connect. The one exception is the
+  HTTPS to the ACME CA, since Let's Encrypt's API does not have it yet. The
+  relay's own certificate is ML-DSA-87.
 - **Who may serve a route.** Whoever presents the route's token: 256 random
   bits, compared in constant time, kept in an owner-only file the relay
   refuses to read when another account could have written it. A token holder

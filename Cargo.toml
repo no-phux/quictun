@@ -42,8 +42,8 @@ thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt", "net", "io-util", "sync", "time"] }
 tracing = "0.1"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
-# aws_lc_rs supplies only the post-quantum X25519MLKEM768 key exchange that
-# crypto::provider() puts ahead of ring's groups.
+# crypto::provider() is AWS-LC: it has the post-quantum key exchange and
+# signatures that ring lacks. ring stays for quinn.
 rustls = { version = "0.23", default-features = false, features = [
     "ring",
     "aws_lc_rs",
@@ -53,8 +53,8 @@ rustls = { version = "0.23", default-features = false, features = [
 # SHA-256 leaf fingerprints, for pinning and for printing a pin.
 sha2 = "0.11"
 # Self-signed certificate generation (`provision`).
-rcgen = { version = "0.14", default-features = false, features = [
-    "ring",
+rcgen = { version = "0.14.12", default-features = false, features = [
+    "aws_lc_rs",
     "pem",
 ], optional = true }
 # The effective uid a secret file's owner is checked against (`provision`).
@@ -122,8 +122,8 @@ tokio = { version = "1", features = ["process"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry"] }
 # The mock ACME CA in tests/acme.rs signs the client's CSR (the `x509-parser`
 # feature reads it).
-rcgen = { version = "0.14", default-features = false, features = [
-    "ring",
+rcgen = { version = "0.14.12", default-features = false, features = [
+    "aws_lc_rs",
     "pem",
     "x509-parser",
 ] }

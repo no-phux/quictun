@@ -87,13 +87,11 @@ pub fn ensure_self_signed_for(
         (true, false) => return Err(partial(cert_path, key_path)),
         (false, true) => return Err(partial(key_path, cert_path)),
     }
-    let certified = rcgen::generate_simple_self_signed(san_list(advertised))?;
-    write_pair(
-        cert_path,
-        key_path,
-        &certified.cert.pem(),
-        &certified.signing_key.serialize_pem(),
-    )
+    // ML-DSA-87 (FIPS 204): the certificate is pinned, so no public CA or old
+    // verifier has to understand it.
+    let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ML_DSA_87)?;
+    let cert = rcgen::CertificateParams::new(san_list(advertised))?.self_signed(&key)?;
+    write_pair(cert_path, key_path, &cert.pem(), &key.serialize_pem())
 }
 
 /// Write a freshly provisioned pair, creating missing parent directories.

@@ -197,7 +197,7 @@ pub fn service_config(certs: Arc<AcmeCerts>, alpns: Vec<Vec<u8>>) -> rustls::Ser
     let mut config =
         rustls::ServerConfig::builder_with_provider(Arc::new(crate::crypto::provider()))
             .with_safe_default_protocol_versions()
-            .unwrap_or_else(|_| unreachable!("ring supports the safe default versions"))
+            .unwrap_or_else(|_| unreachable!("AWS-LC supports the safe default versions"))
             .with_no_client_auth()
             .with_cert_resolver(certs);
     config.alpn_protocols = alpns;

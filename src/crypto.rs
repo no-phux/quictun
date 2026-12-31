@@ -1,42 +1,46 @@
 //! The TLS crypto every quictun endpoint uses.
 
-/// Ring's provider with post-quantum X25519MLKEM768 offered first.
+/// AWS-LC's provider with post-quantum X25519MLKEM768 as the only key
+/// exchange.
 ///
-/// A session recorded today stays private against a future quantum computer.
-/// A peer without it falls back to ring's X25519.
+/// There is no classical fallback: a peer without the hybrid fails the
+/// handshake, so nothing recorded on the way can be opened later by breaking an
+/// elliptic curve. The hybrid stays sealed if either half falls.
 ///
 /// Both rustls backends are compiled in, so rustls cannot pick a process
 /// default: every config names this provider (clippy.toml bans the builders
 /// that would not).
 #[must_use]
 pub fn provider() -> rustls::crypto::CryptoProvider {
-    let mut provider = rustls::crypto::ring::default_provider();
+    use rustls::crypto::aws_lc_rs;
+    rustls::crypto::CryptoProvider {
+        kx_groups: vec![aws_lc_rs::kx_group::X25519MLKEM768],
+        ..aws_lc_rs::default_provider()
+    }
+}
+
+/// [`provider`], and X25519 for a public server that has no hybrid yet.
+///
+/// Only for the ACME CA's own HTTPS: Let's Encrypt's API refuses the hybrid (as
+/// of December 2026). What passes there is signed, and public in the end.
+#[cfg(feature = "acme")]
+pub(crate) fn public_web_provider() -> rustls::crypto::CryptoProvider {
+    let mut provider = provider();
     provider
         .kx_groups
-        .insert(0, rustls::crypto::aws_lc_rs::kx_group::X25519MLKEM768);
+        .push(rustls::crypto::aws_lc_rs::kx_group::X25519);
     provider
 }
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn post_quantum_is_offered_first() {
-        let groups = super::provider().kx_groups;
-        assert_eq!(
-            groups.first().map(|group| group.name()),
-            Some(rustls::NamedGroup::X25519MLKEM768)
-        );
-        assert!(
-            groups
-                .iter()
-                .any(|group| group.name() == rustls::NamedGroup::X25519)
-        );
-    }
-
     /// The group a pinned client and `server` agree on, handshaking in
-    /// memory.
+    /// memory, or why they agree on none.
     #[cfg(feature = "provision")]
-    fn negotiated(server: rustls::ServerConfig, pin: &str) -> rustls::NamedGroup {
+    fn negotiated(
+        server: rustls::ServerConfig,
+        pin: &str,
+    ) -> Result<rustls::NamedGroup, rustls::Error> {
         use std::sync::Arc;
 
         let client = crate::pin::stream_client_config(pin).unwrap();
@@ -46,25 +50,36 @@ mod tests {
         while client.is_handshaking() || server.is_handshaking() {
             let mut wire = Vec::new();
             client.write_tls(&mut wire).unwrap();
-            server.read_tls(&mut wire.as_slice()).unwrap();
-            server.process_new_packets().unwrap();
+            // One read takes 4 KiB at most, and an ML-DSA flight is longer.
+            let mut unread = wire.as_slice();
+            while !unread.is_empty() {
+                server.read_tls(&mut unread).unwrap();
+                server.process_new_packets()?;
+            }
             wire.clear();
             server.write_tls(&mut wire).unwrap();
-            client.read_tls(&mut wire.as_slice()).unwrap();
-            client.process_new_packets().unwrap();
+            let mut unread = wire.as_slice();
+            while !unread.is_empty() {
+                client.read_tls(&mut unread).unwrap();
+                client.process_new_packets()?;
+            }
         }
-        client.negotiated_key_exchange_group().unwrap().name()
+        Ok(client.negotiated_key_exchange_group().unwrap().name())
     }
 
     #[cfg(feature = "provision")]
     #[test]
-    fn quictun_endpoints_negotiate_post_quantum_and_old_peers_fall_back() {
+    fn quictun_endpoints_take_only_post_quantum() {
         let dir = tempfile::tempdir().unwrap();
         let ours = crate::testing::server_tls(dir.path(), None);
         let certs = crate::cert::load_certs(&dir.path().join("cert.pem")).unwrap();
         let pin = crate::pin::fingerprint(&certs[0]);
-        assert_eq!(negotiated(ours, &pin), rustls::NamedGroup::X25519MLKEM768);
+        assert_eq!(
+            negotiated(ours, &pin).unwrap(),
+            rustls::NamedGroup::X25519MLKEM768
+        );
 
+        let classical = rcgen::generate_simple_self_signed(vec!["route".to_owned()]).unwrap();
         let old = rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(
             rustls::crypto::ring::default_provider(),
         ))
@@ -72,10 +87,13 @@ mod tests {
         .unwrap()
         .with_no_client_auth()
         .with_single_cert(
-            certs,
-            crate::cert::load_key(&dir.path().join("key.pem")).unwrap(),
+            vec![classical.cert.der().clone()],
+            rustls::pki_types::PrivateKeyDer::Pkcs8(classical.signing_key.serialize_der().into()),
         )
         .unwrap();
-        assert_eq!(negotiated(old, &pin), rustls::NamedGroup::X25519);
+        assert_eq!(
+            negotiated(old, &pin).unwrap_err(),
+            rustls::Error::PeerIncompatible(rustls::PeerIncompatible::NoKxGroupsInCommon)
+        );
     }
 }
