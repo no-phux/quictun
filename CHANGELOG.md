@@ -5,6 +5,13 @@ All notable changes to quictun are recorded here. Versions follow
 the minor. Entries after 0.1.0 are written by release-please from the commit
 log.
 
+## [0.3.1](https://github.com/no-phux/quictun/compare/v0.3.0...v0.3.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **deps:** leave all cryptography to AWS-LC, and forbid ring ([d613a45](https://github.com/no-phux/quictun/commit/d613a456d124fea4e35884913c22f09a72234f00))
+
 ## [0.3.0](https://github.com/no-phux/quictun/compare/v0.2.0...v0.3.0) (2026-12-31)
 
 
