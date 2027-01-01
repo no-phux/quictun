@@ -15,6 +15,7 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use aws_lc_rs::signature::{ECDSA_P256_SHA256_FIXED, UnparsedPublicKey};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use quictun::Protocol;
@@ -22,7 +23,6 @@ use quictun::acme::{AcmeCerts, AcmeConfig, issue, service_config};
 use quictun::connect::{RelayAddr, Tunnel};
 use quictun::forward::{self, Route, ServiceTls, ServiceTrust, serve_tunnel};
 use quictun::relay::{RelayConfig, RelayRuntime, TcpIngress, cert_fingerprint, mint_route_token};
-use ring::signature::{ECDSA_P256_SHA256_FIXED, UnparsedPublicKey};
 use serde_json::{Value, json};
 use sha2::Digest as _;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};

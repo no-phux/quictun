@@ -80,17 +80,22 @@ mod tests {
         );
 
         let classical = rcgen::generate_simple_self_signed(vec!["route".to_owned()]).unwrap();
-        let old = rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(
-            rustls::crypto::ring::default_provider(),
-        ))
-        .with_protocol_versions(&[&rustls::version::TLS13])
-        .unwrap()
-        .with_no_client_auth()
-        .with_single_cert(
-            vec![classical.cert.der().clone()],
-            rustls::pki_types::PrivateKeyDer::Pkcs8(classical.signing_key.serialize_der().into()),
-        )
-        .unwrap();
+        let mut elliptic = rustls::crypto::aws_lc_rs::default_provider();
+        elliptic.kx_groups = vec![
+            rustls::crypto::aws_lc_rs::kx_group::X25519,
+            rustls::crypto::aws_lc_rs::kx_group::SECP256R1,
+        ];
+        let old = rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(elliptic))
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(
+                vec![classical.cert.der().clone()],
+                rustls::pki_types::PrivateKeyDer::Pkcs8(
+                    classical.signing_key.serialize_der().into(),
+                ),
+            )
+            .unwrap();
         assert_eq!(
             negotiated(old, &pin).unwrap_err(),
             rustls::Error::PeerIncompatible(rustls::PeerIncompatible::NoKxGroupsInCommon)

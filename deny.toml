@@ -26,6 +26,8 @@ multiple-versions = "warn"
 wildcards = "deny"
 # The self dev-dependency in Cargo.toml is a path with no version.
 allow-wildcard-paths = true
+# It has no post-quantum algorithms. AWS-LC does all of the cryptography.
+deny = ["ring"]
 
 [sources]
 unknown-registry = "deny"
